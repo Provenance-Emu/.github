@@ -21,6 +21,7 @@
 # cannot cross modules in a released package.
 set -euo pipefail
 
+script_dir="$(cd "$(dirname "$0")" && pwd)"
 package_dir="$(cd "$1" && pwd)"
 mkdir -p "$2"
 output="$(cd "$2" && pwd)"
@@ -34,22 +35,10 @@ manifest="$(xcrun swift package dump-package)"
 package_name="$(jq -r .name <<<"$manifest")"
 
 destinations=()
-while read -r platform; do
-    case "$platform" in
-        ios) destinations+=('iOS' 'iOS Simulator') ;;
-        tvos) destinations+=('tvOS' 'tvOS Simulator') ;;
-        watchos) destinations+=('watchOS' 'watchOS Simulator') ;;
-        visionos) destinations+=('visionOS' 'visionOS Simulator') ;;
-        macos) destinations+=('macOS') ;;
-        maccatalyst) destinations+=('macOS,variant=Mac Catalyst') ;;
-        *) echo "Unknown platform in manifest: $platform" >&2; exit 1 ;;
-    esac
-done < <(jq -r '.platforms[].platformName' <<<"$manifest")
-# Mac Catalyst comes with iOS: a source package that declares iOS builds for Catalyst
-# whether or not its manifest lists it, and apps with a Catalyst target rely on that.
-if [[ " ${destinations[*]} " == *" iOS "* && " ${destinations[*]} " != *"Mac Catalyst"* ]]; then
-    destinations+=('macOS,variant=Mac Catalyst')
-fi
+destination_list="$("$script_dir/xcframework-destinations.sh" <<<"$manifest")"
+while IFS= read -r platform; do
+    [[ -z "$platform" ]] || destinations+=("$platform")
+done <<<"$destination_list"
 # PV_XCFRAMEWORK_PLATFORMS narrows the list for a quick local check, e.g. "iOS Simulator".
 if [[ -n "${PV_XCFRAMEWORK_PLATFORMS:-}" ]]; then
     IFS='|' read -r -a destinations <<<"$PV_XCFRAMEWORK_PLATFORMS"
