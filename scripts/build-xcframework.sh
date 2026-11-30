@@ -54,11 +54,14 @@ for module in "${modules[@]}"; do
     framework_args=()
     for platform in "${destinations[@]}"; do
         slice="$scratch/$module/${platform//[^a-zA-Z]/_}"
+        # The distributed module needs a resilient ABI. Private, statically linked
+        # dependencies may contain valid source that cannot emit a stable interface.
         xcodebuild archive -quiet -scheme "$module" \
             -destination "generic/platform=$platform" \
             -archivePath "$slice/archive" -derivedDataPath "$slice/derived" \
             -skipPackagePluginValidation -skipMacroValidation \
-            SKIP_INSTALL=NO BUILD_LIBRARY_FOR_DISTRIBUTION=YES CODE_SIGNING_ALLOWED=NO \
+            SKIP_INSTALL=NO "PV_DISTRIBUTE_${module}=YES" \
+            'BUILD_LIBRARY_FOR_DISTRIBUTION=$(PV_DISTRIBUTE_$(PRODUCT_MODULE_NAME):default=NO)' CODE_SIGNING_ALLOWED=NO \
             SWIFT_PACKAGE_NAME="${module}_xcframework" \
             OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -alias-module-names-in-module-interface'
 
