@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Provenance-Emu/.github
-          ref: e0a1122e65dcabdc064292bab75a1411018eb324
+          ref: cbafa1ebb75fff57c5914bcdaafcf43e133b73f9
           path: tools
           persist-credentials: false
       - id: matrix
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Provenance-Emu/.github
-          ref: e0a1122e65dcabdc064292bab75a1411018eb324
+          ref: cbafa1ebb75fff57c5914bcdaafcf43e133b73f9
           path: tools
           persist-credentials: false
       - name: Archive and validate binary manifest
