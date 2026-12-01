@@ -1,6 +1,10 @@
-name: Cache verified PVDependencies 1.0.0 archives
+name: Cache verified PVDependencies archives
 description: Fetch the pinned SQLite and ZIPFoundation archives using fresh release redirects.
 inputs:
+  version:
+    description: Tagged PVDependencies release to cache
+    default: '1.0.0'
+    required: false
   cache-path:
     description: SwiftPM package cache directory (the Xcode -packageCachePath value)
     required: false
@@ -9,5 +13,6 @@ runs:
   steps:
     - shell: bash
       env:
+        PVDEPENDENCIES_VERSION: ${{ inputs.version }}
         SWIFTPM_CACHE_PATH: ${{ inputs.cache-path }}
       run: bash "$GITHUB_ACTION_PATH/download.sh"

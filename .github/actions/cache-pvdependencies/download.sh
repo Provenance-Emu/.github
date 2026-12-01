@@ -2,7 +2,20 @@
 set -euo pipefail
 
 cache="${SWIFTPM_CACHE_PATH:-$HOME/Library/Caches/org.swift.swiftpm}/artifacts"
-base="https://github.com/Provenance-Emu/PVDependencies/releases/download/1.0.0"
+version="${PVDEPENDENCIES_VERSION:-1.0.0}"
+# SHA-256 values from the respective tagged SwiftPM binary manifests.
+case "$version" in
+    1.0.0)
+        sqlite=341c62016621ad56443be795faaabe5f5e587a913675bfb48a662291f3ffae73
+        zipfoundation=64a7b048aa2f8471e9f60b78275be5004e248b14836b1e5ca35804c11fc0db28
+        ;;
+    1.0.1)
+        sqlite=c8da44cdfa8a1533d2bee204cbe85fc2dffd662a8f176c6ec0b18c4e14cff428
+        zipfoundation=22262aaffc6122b446fb641c382c220f44b2e9cc49b0852af0250be352f06b9d
+        ;;
+    *) echo "Unsupported PVDependencies release: $version" >&2; exit 1 ;;
+esac
+base="https://github.com/Provenance-Emu/PVDependencies/releases/download/$version"
 mkdir -p "$cache"
 temp=$(mktemp -d "$cache/.pvdependencies.XXXXXX")
 trap 'rm -rf "$temp"' EXIT
@@ -24,6 +37,5 @@ cache_archive() {
     mv -f "$temp/$module.zip" "$dest"
 }
 
-# The two SHA-256 values from the tagged 1.0.0 SwiftPM binary manifest.
-cache_archive SQLite 341c62016621ad56443be795faaabe5f5e587a913675bfb48a662291f3ffae73
-cache_archive ZIPFoundation 64a7b048aa2f8471e9f60b78275be5004e248b14836b1e5ca35804c11fc0db28
+cache_archive SQLite "$sqlite"
+cache_archive ZIPFoundation "$zipfoundation"
