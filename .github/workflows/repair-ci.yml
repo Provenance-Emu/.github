@@ -16,6 +16,14 @@ on:
         description: List candidates without running Codex
         type: boolean
         default: false
+      scan_only:
+        description: Publish verified context artifacts without running Codex
+        type: boolean
+        default: true
+      retry:
+        description: Revisit prior artifacts for one explicitly selected repository
+        type: boolean
+        default: false
     secrets:
       openai_api_key:
         required: false
@@ -54,22 +62,26 @@ jobs:
           TARGET_REPOSITORY: ${{ inputs.repository }}
           TARGET_PR: ${{ inputs.pr }}
           DRY_RUN: ${{ inputs.dry_run }}
+          SCAN_ONLY: ${{ inputs.scan_only }}
+          RETRY: ${{ inputs.retry }}
         run: |
           args=(--caller "$GITHUB_REPOSITORY" --context "$RUNNER_TEMP/repair-context" --output "$GITHUB_OUTPUT")
           [[ -z "$TARGET_REPOSITORY" ]] || args+=(--repository "$TARGET_REPOSITORY")
           [[ -z "$TARGET_PR" ]] || args+=(--pr "$TARGET_PR")
           [[ "$DRY_RUN" != true ]] || args+=(--dry-run)
+          [[ "$SCAN_ONLY" != true ]] || args+=(--scan-only)
+          [[ "$RETRY" != true ]] || args+=(--retry)
           python3 scripts/repair-ci.py scan "${args[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: steps.scan.outputs.count != '0'
         with:
-          name: repair-context
+          name: ${{ inputs.scan_only && format('repair-context-{0}', steps.scan.outputs.context_suffix) || 'repair-context' }}
           path: ${{ runner.temp }}/repair-context
-          retention-days: 2
+          retention-days: ${{ inputs.scan_only && 14 || 2 }}
 
   repair:
     needs: scan
-    if: needs.scan.outputs.count != '0'
+    if: needs.scan.outputs.count != '0' && !inputs.scan_only
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -81,6 +93,14 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      - name: Require a Codex API credential
+        env:
+          HAS_API_KEY: ${{ secrets.openai_api_key != '' }}
+        run: |
+          if [[ "$HAS_API_KEY" != true ]]; then
+            echo '::error::Manual Codex execution requires an eligible API credential.'
+            exit 1
+          fi
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
           repository: Provenance-Emu/.github
