@@ -94,7 +94,16 @@ jobs:
           name: repair-context
           path: ${{ runner.temp }}/repair-context
       - name: Prepare sandbox paths
-        run: mkdir -p "$RUNNER_TEMP/repair-result"
+        run: |
+          sudo adduser --system --home /home/codex-agent --shell /bin/bash --group codex-agent
+          # Match the action's supported Ubuntu setup. Give the agent write access only to its checkout.
+          sudo usermod -a -G runner codex-agent
+          sudo chown -R runner:codex-agent "$GITHUB_WORKSPACE/target"
+          sudo chmod -R g+rwX "$GITHUB_WORKSPACE/target"
+          sudo find "$GITHUB_WORKSPACE/target" -type d -exec chmod g+s {} +
+          sudo chmod -R g-w "$GITHUB_WORKSPACE/target/.git"
+          sudo -u codex-agent -H git config --global --add safe.directory "$GITHUB_WORKSPACE/target"
+          mkdir -p "$RUNNER_TEMP/repair-result"
       - name: Diagnose and propose a repair
         id: codex
         uses: openai/codex-action@1d82a3dba7c7988ec71ecae1ed5b8e8db96495c5 # v1
@@ -104,7 +113,8 @@ jobs:
           prompt-file: ${{ runner.temp }}/repair-context/${{ matrix.fingerprint }}/prompt.txt
           output-file: ${{ runner.temp }}/repair-result/summary.txt
           permission-profile: ':workspace'
-          safety-strategy: drop-sudo
+          safety-strategy: unprivileged-user
+          codex-user: codex-agent
           allow-bots: true
           effort: low
       - name: Package a bounded patch
