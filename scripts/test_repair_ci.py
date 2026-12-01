@@ -20,6 +20,18 @@ COMMIT = {"OID": SHA, "statusCheckRollup": {"contexts": {"nodes": [
 
 
 class RepairTests(unittest.TestCase):
+    def test_context_and_agent_artifacts_have_independent_deduplication(self):
+        first, second, expired = "a" * 64, "b" * 64, "c" * 64
+        artifacts = [
+            {"name": f"repair-context-{first}-{second}", "expired": False},
+            {"name": f"repair-context-{expired}", "expired": True},
+            {"name": f"repair-{second}", "expired": False},
+            {"name": "repair-context", "expired": False},
+        ]
+        with patch.object(repair, "gh_json", return_value=[{"artifacts": artifacts}]):
+            self.assertEqual(repair.prior_artifacts("Provenance-Emu/SkinKit", scan_only=True), {first, second})
+            self.assertEqual(repair.prior_artifacts("Provenance-Emu/SkinKit", scan_only=False), {second})
+
     def test_action_required_check_is_a_signal(self):
         commit = {"OID": SHA, "statusCheckRollup": {"contexts": {"nodes": [
             {"name": "Approval waiting", "conclusion": "ACTION_REQUIRED"},
@@ -41,14 +53,14 @@ class RepairTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             args = argparse.Namespace(repository="SkinKit", caller="Provenance-Emu/SkinKit",
-                                      pr=None, dry_run=True, output=root / "outputs", context=root / "context")
+                                      pr=None, dry_run=True, scan_only=False, retry=False, output=root / "outputs", context=root / "context")
             with patch.object(repair, "candidates", return_value=[candidate]), \
                  patch.object(repair, "prior_artifacts", return_value=set()), \
                  patch.object(repair, "current") as current, patch.object(repair, "prompt_for") as prompt:
                 repair.scan(args)
             current.assert_not_called()
             prompt.assert_not_called()
-            self.assertEqual(args.output.read_text(), 'matrix={"include":[]}\ncount=0\n')
+            self.assertEqual(args.output.read_text(), 'matrix={"include":[]}\ncount=0\ncontext_suffix=\n')
             self.assertEqual(list(args.context.iterdir()), [])
 
     def test_foreign_or_changed_pull_request_head_is_stale(self):
@@ -86,7 +98,7 @@ class RepairTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             args = argparse.Namespace(repository="SkinKit", caller="Provenance-Emu/SkinKit",
-                                      pr=None, dry_run=False, output=root / "outputs", context=root / "context")
+                                      pr=None, dry_run=False, scan_only=False, retry=False, output=root / "outputs", context=root / "context")
             with patch.object(repair, "candidates", return_value=[first, second]), \
                  patch.object(repair, "prior_artifacts", return_value=set()), \
                  patch.object(repair, "current", side_effect=[subprocess.CalledProcessError(1, "gh"), True]), \

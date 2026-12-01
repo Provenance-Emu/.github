@@ -175,9 +175,19 @@ def current(candidate):
     return not repo["archived"] and repo["default_branch"] == ref and branch["commit"]["sha"] == sha
 
 
-def prior_artifacts(repository):
+def prior_artifacts(repository, scan_only):
     pages = gh_json("api", "--paginate", "--slurp", f"repos/{repository}/actions/artifacts?per_page=100")
-    return {artifact["name"] for page in pages for artifact in page["artifacts"] if not artifact["expired"]}
+    seen = set()
+    for page in pages:
+        for artifact in page["artifacts"]:
+            if artifact["expired"]:
+                continue
+            name = artifact["name"]
+            if scan_only and re.fullmatch(r"repair-context-[0-9a-f]{64}(?:-[0-9a-f]{64})?", name):
+                seen.update(name.removeprefix("repair-context-").split("-"))
+            elif not scan_only and re.fullmatch(r"repair-[0-9a-f]{64}", name):
+                seen.add(name.removeprefix("repair-"))
+    return seen
 
 
 @cache
@@ -249,12 +259,12 @@ def scan(args):
             finder_errors.append(f"{repo}: {type(error).__name__}")
     selected.sort(key=lambda item: (not any(s.startswith("Failed check") for s in item["signals"]),
                                     item["kind"] == "default", item["repository"], item["number"] or 0))
-    seen = prior_artifacts(args.caller) if selected else set()
+    seen = prior_artifacts(args.caller, args.scan_only) if selected and not args.retry else set()
     matrix = []
     args.context.mkdir(parents=True, exist_ok=True)
     for candidate in selected:
         fingerprint = candidate["fingerprint"]
-        duplicate = "repair-" + fingerprint in seen
+        duplicate = fingerprint in seen
         print(f"{candidate['repository']} {candidate['kind']} {candidate['number']} "
               f"{candidate['sha'][:10]}: {len(candidate['signals'])} signals"
               + (" (already investigated)" if duplicate else ""), flush=True)
@@ -279,6 +289,7 @@ def scan(args):
     with args.output.open("a") as output:
         print("matrix=" + json.dumps({"include": matrix}, separators=(",", ":")), file=output)
         print(f"count={len(matrix)}", file=output)
+        print("context_suffix=" + "-".join(candidate["fingerprint"] for candidate in matrix), file=output)
     for error in finder_errors:
         print(f"Could not inspect {error}", file=sys.stderr)
     if len(finder_errors) == len(search):
@@ -340,6 +351,8 @@ def main():
     scan_parser.add_argument("--repository", choices=REPOSITORIES)
     scan_parser.add_argument("--pr", type=int)
     scan_parser.add_argument("--dry-run", action="store_true")
+    scan_parser.add_argument("--scan-only", action="store_true")
+    scan_parser.add_argument("--retry", action="store_true")
     scan_parser.add_argument("--caller", required=True)
     scan_parser.add_argument("--context", required=True, type=Path)
     scan_parser.add_argument("--output", required=True, type=Path)
@@ -352,6 +365,8 @@ def main():
     if args.command == "scan":
         if args.pr is not None and (args.pr <= 0 or not args.repository):
             scan_parser.error("--pr requires a positive number and --repository")
+        if args.retry and (args.scan_only or not args.repository):
+            scan_parser.error("--retry requires an explicit agent run for one repository")
         scan(args)
     else:
         capture(args)
