@@ -23,6 +23,7 @@ def version(value):
 
 def inspect(archive, minimums):
     slices = {}
+    seen = set()
     with zipfile.ZipFile(archive) as bundle, tempfile.TemporaryDirectory() as tmp:
         root = archive.name.removesuffix(".zip") + "/"
         info = plistlib.loads(bundle.read(root + "Info.plist"))
@@ -37,16 +38,25 @@ def inspect(archive, minimums):
             local = Path(tmp) / "binary"
             with bundle.open(member) as src, local.open("wb") as dst:
                 shutil.copyfileobj(src, dst)
-            output = subprocess.check_output(["xcrun", "vtool", "-arch", "all", "-show-build", str(local)], text=True)
-            versions = re.findall(r"^\s*minos\s+([0-9.]+)\s*$", output, re.M)
-            if not versions:
-                raise ValueError(f"Missing Mach-O minimum OS in {member}")
+            output = subprocess.check_output(["xcrun", "vtool", "-show-build", str(local)], text=True)
             kind = "Simulator" if variant == "simulator" else "Native" if platform in ("macos", "maccatalyst") else "Device"
-            floor = max(minimums[platform], *map(version, versions))
-            slices[(platform, kind)] = max(floor, slices.get((platform, kind), ()))
+            seen.add((platform, kind))
+            architectures = lib["SupportedArchitectures"]
+            versions = re.findall(r"^\s*minos\s+([0-9.]+)\s*$", output, re.M)
+            if len(versions) != len(architectures):
+                raise ValueError(f"Missing Mach-O minimum OS in {member}")
+            floors = [max(minimums[platform], version(v)) for v in versions]
+            if len(set(floors)) == 1:
+                slices[(platform, kind)] = floors[0]
+            else:
+                names = re.findall(r"\(architecture ([^)]+)\):", output)
+                if set(names) != set(architectures) or len(names) != len(floors):
+                    raise ValueError(f"Architecture mismatch in {member}")
+                for arch, floor in zip(names, floors):
+                    slices[(platform, f"{kind} ({arch})")] = floor
     expected = {(p, k) for p in minimums for k in (["Native"] if p in ("macos", "maccatalyst") else ["Device", "Simulator"])}
-    if set(slices) != expected:
-        raise ValueError(f"{archive.name}: mismatched manifest and archive slices: {set(slices) ^ expected}")
+    if seen != expected:
+        raise ValueError(f"{archive.name}: mismatched manifest and archive slices: {seen ^ expected}")
     return slices
 
 
