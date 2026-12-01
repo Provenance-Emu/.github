@@ -60,7 +60,7 @@ for module in "${modules[@]}"; do
             -destination "generic/platform=$platform" \
             -archivePath "$slice/archive" -derivedDataPath "$slice/derived" \
             -skipPackagePluginValidation -skipMacroValidation \
-            SKIP_INSTALL=NO "PV_DISTRIBUTE_${module}=YES" \
+            DEBUG_INFORMATION_FORMAT=dwarf-with-dsym SKIP_INSTALL=NO "PV_DISTRIBUTE_${module}=YES" \
             'BUILD_LIBRARY_FOR_DISTRIBUTION=$(PV_DISTRIBUTE_$(PRODUCT_MODULE_NAME):default=NO)' CODE_SIGNING_ALLOWED=NO \
             SWIFT_PACKAGE_NAME="${module}_xcframework" \
             OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -alias-module-names-in-module-interface'
@@ -93,7 +93,12 @@ for module in "${modules[@]}"; do
             mkdir -p "$resources"
             ditto "$bundle" "$resources/${package_name}_$module.bundle"
         fi
-        framework_args+=(-framework "$framework")
+        dsym="$slice/archive.xcarchive/dSYMs/$module.framework.dSYM"
+        [[ -d "$dsym" ]] || {
+            echo "Missing archived dSYM for $module on $platform" >&2
+            exit 1
+        }
+        framework_args+=(-framework "$framework" -debug-symbols "$dsym")
         rm -rf "$slice/derived"
     done
 
