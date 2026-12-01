@@ -1,34 +1,151 @@
-name: Repair CI and PR reviews
+name: Read-only Codex repair
 on:
-  schedule:
-    - cron: '7,22,37,52 * * * *'
-  workflow_dispatch:
+  workflow_call:
     inputs:
+      toolkit_ref:
+        description: Commit SHA of the shared repair workflow
+        required: true
+        type: string
+      repository:
+        description: Optional repository name in Provenance-Emu
+        type: string
+      pr:
+        description: Optional PR number within the selected repository
+        type: string
       dry_run:
-        description: List candidates without launching cloud agents
+        description: List candidates without running Codex
         type: boolean
         default: false
-permissions:
-  contents: read
+    secrets:
+      openai_api_key:
+        required: false
+
+permissions: {}
+
 concurrency:
-  group: repair-ci
+  group: readonly-repair-artifacts
   cancel-in-progress: false
+
 jobs:
   scan:
+    if: github.repository == 'Provenance-Emu/SkinKit'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      matrix: ${{ steps.scan.outputs.matrix }}
+      count: ${{ steps.scan.outputs.count }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
+          repository: Provenance-Emu/.github
+          ref: ${{ inputs.toolkit_ref }}
           persist-credentials: false
-      - name: Find current failures and reviews
+      - name: Scan verified heads
+        id: scan
         env:
           GH_TOKEN: ${{ github.token }}
-          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          TARGET_REPOSITORY: ${{ inputs.repository }}
+          TARGET_PR: ${{ inputs.pr }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          if [[ "$DRY_RUN" == true ]]; then
-            python3 scripts/repair-ci.py
-          else
-            python3 scripts/repair-ci.py --dispatch
+          args=(--caller "$GITHUB_REPOSITORY" --context "$RUNNER_TEMP/repair-context" --output "$GITHUB_OUTPUT")
+          [[ -z "$TARGET_REPOSITORY" ]] || args+=(--repository "$TARGET_REPOSITORY")
+          [[ -z "$TARGET_PR" ]] || args+=(--pr "$TARGET_PR")
+          [[ "$DRY_RUN" != true ]] || args+=(--dry-run)
+          python3 scripts/repair-ci.py scan "${args[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.scan.outputs.count != '0'
+        with:
+          name: repair-context
+          path: ${{ runner.temp }}/repair-context
+          retention-days: 2
+
+  repair:
+    needs: scan
+    if: needs.scan.outputs.count != '0'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.scan.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          repository: Provenance-Emu/.github
+          ref: ${{ inputs.toolkit_ref }}
+          path: toolkit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.sha }}
+          path: target
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: repair-context
+          path: ${{ runner.temp }}/repair-context
+      - name: Prepare sandbox paths
+        run: |
+          sudo adduser --system --home /home/codex-agent --shell /bin/bash --group codex-agent
+          # Match the action's supported Ubuntu setup. Give the agent write access only to its checkout.
+          sudo usermod -a -G runner codex-agent
+          sudo chown -R runner:codex-agent "$GITHUB_WORKSPACE/target"
+          sudo chmod -R g+rwX "$GITHUB_WORKSPACE/target"
+          sudo find "$GITHUB_WORKSPACE/target" -type d -exec chmod g+s {} +
+          sudo chmod -R g-w "$GITHUB_WORKSPACE/target/.git"
+          sudo -u codex-agent -H git config --global --add safe.directory "$GITHUB_WORKSPACE/target"
+          mkdir -p "$RUNNER_TEMP/repair-result"
+      - name: Diagnose and propose a repair
+        id: codex
+        uses: openai/codex-action@1d82a3dba7c7988ec71ecae1ed5b8e8db96495c5 # v1
+        with:
+          openai-api-key: ${{ secrets.openai_api_key }}
+          working-directory: ${{ github.workspace }}/target
+          prompt-file: ${{ runner.temp }}/repair-context/${{ matrix.fingerprint }}/prompt.txt
+          permission-profile: ':workspace'
+          safety-strategy: unprivileged-user
+          codex-user: codex-agent
+          allow-bots: true
+          effort: low
+      - name: Package a bounded patch
+        id: seal
+        if: always() && steps.codex.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FINGERPRINT: ${{ matrix.fingerprint }}
+          METADATA_SHA256: ${{ matrix.metadata_sha256 }}
+          AGENT_OUTCOME: ${{ steps.codex.outcome }}
+          AGENT_SUMMARY: ${{ steps.codex.outputs.final-message }}
+        run: |
+          if [[ -n "$AGENT_SUMMARY" ]]; then
+            printf '%s\n' "$AGENT_SUMMARY" > "$RUNNER_TEMP/repair-result/summary.txt"
           fi
+          python3 toolkit/scripts/repair-ci.py capture \
+            --metadata "$RUNNER_TEMP/repair-context/$FINGERPRINT/metadata.json" \
+            --metadata-sha256 "$METADATA_SHA256" \
+            --checkout target --result "$RUNNER_TEMP/repair-result" \
+            --agent-outcome "$AGENT_OUTCOME"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always() && steps.seal.outcome == 'success'
+        with:
+          name: repair-${{ matrix.fingerprint }}
+          path: |
+            ${{ runner.temp }}/repair-result/metadata.json
+            ${{ runner.temp }}/repair-result/repair.patch
+            ${{ runner.temp }}/repair-result/summary.txt
+          overwrite: true
+          retention-days: 14
+          if-no-files-found: error
