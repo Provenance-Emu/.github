@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Provenance-Emu/.github
-          ref: 42ef2fa4394247c92689cf1f8eb187171473f6dc
+          ref: 4e5df6aca10e696ffb05533d9504b7bc9f165603
           path: tools
           persist-credentials: false
       - id: source
@@ -73,7 +73,7 @@ jobs:
         shell: bash
         run: |
           tools/scripts/set-binary-release.sh package/Package.swift "$VERSION" dist
-          cd package && xcrun swift package dump-package > /dev/null
+          python3 tools/scripts/platform-release-notes.py package dist > dist/platforms.md
       - uses: actions/upload-artifact@v4
         with:
           name: xcframeworks
@@ -94,7 +94,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Provenance-Emu/.github
-          ref: 42ef2fa4394247c92689cf1f8eb187171473f6dc
+          ref: 4e5df6aca10e696ffb05533d9504b7bc9f165603
           path: tools
           persist-credentials: false
       - uses: actions/download-artifact@v4
@@ -119,4 +119,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$VERSION" dist/* --verify-tag --generate-notes
+        run: gh release create "$VERSION" dist/*.xcframework.zip dist/*.sha256 --verify-tag --generate-notes --notes-file dist/platforms.md
