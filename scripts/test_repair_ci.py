@@ -32,10 +32,17 @@ class RepairTests(unittest.TestCase):
                 anthropic.source_excerpt(Path("."), files, "../outside", 1)
             self.assertEqual(git.call_count, 2)
 
-    def test_anthropic_rejects_nonpatch_and_symlink_proposals(self):
-        for text in ("not a diff", "diff --git a/test b/test\nnew file mode 120000\n"):
-            with self.subTest(text=text), self.assertRaises(ValueError):
-                anthropic.apply_candidate(Path("."), text)
+    def test_anthropic_accepts_only_exact_tracked_replacements(self):
+        with TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            source = checkout / "source.swift"
+            source.write_bytes(b"let count = 10\n")
+            edits = [{"path": "source.swift", "before": "count = 10", "after": "count = 20"}]
+            with self.assertRaises(ValueError):
+                anthropic.apply_candidate(checkout, {}, edits)
+            with patch.object(anthropic, "git", side_effect=[b"15", b"let count = 10\n"]):
+                anthropic.apply_candidate(checkout, {"source.swift": SHA}, edits)
+            self.assertEqual(source.read_bytes(), b"let count = 20\n")
 
     def test_context_and_agent_artifacts_have_independent_deduplication(self):
         first, second, expired = "a" * 64, "b" * 64, "c" * 64
