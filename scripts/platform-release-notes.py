@@ -42,9 +42,11 @@ def inspect(archive, minimums):
             kind = "Simulator" if variant == "simulator" else "Native" if platform in ("macos", "maccatalyst") else "Device"
             seen.add((platform, kind))
             architectures = lib["SupportedArchitectures"]
-            versions = re.findall(r"^\s*minos\s+([0-9.]+)\s*$", output, re.M)
-            if not versions:
-                versions = re.findall(r"cmd LC_VERSION_MIN_[A-Z]+\s+cmdsize \d+\s+version ([0-9.]+)", output)
+            # A universal framework can mix legacy and modern load commands.
+            versions = re.findall(
+                r"(?:^\s*minos\s+|cmd LC_VERSION_MIN_[A-Z]+\s+cmdsize \d+\s+version )([0-9.]+)\s*$",
+                output, re.M,
+            )
             if len(versions) != len(architectures):
                 raise ValueError(f"Missing Mach-O minimum OS in {member}")
             floors = [max(minimums.get(platform, ()), version(v)) for v in versions]
