@@ -32,6 +32,19 @@ class RepairTests(unittest.TestCase):
                 anthropic.source_excerpt(Path("."), files, "../outside", 1)
             self.assertEqual(git.call_count, 2)
 
+    def test_anthropic_reports_nontext_files_to_the_model(self):
+        with patch.object(anthropic, "git", side_effect=[b"1", b"\xff"]):
+            with self.assertRaisesRegex(ValueError, "not UTF-8"):
+                anthropic.source_excerpt(Path("."), {"data.bin": SHA}, "data.bin", 1)
+
+    def test_anthropic_retries_temporary_api_errors(self):
+        with patch.object(anthropic, "request_message", side_effect=[
+            anthropic.RetryableAPIError("temporary"), [{"type": "text", "text": "ok"}],
+        ]) as request, patch.object(anthropic.time, "sleep") as sleep:
+            self.assertEqual(anthropic.messages("key", []), [{"type": "text", "text": "ok"}])
+            self.assertEqual(request.call_count, 2)
+            sleep.assert_called_once_with(2)
+
     def test_anthropic_accepts_only_exact_tracked_replacements(self):
         with TemporaryDirectory() as directory:
             checkout = Path(directory)

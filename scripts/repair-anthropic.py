@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import time
 
 MODEL = "claude-sonnet-4-6"
 MAX_ROUNDS = 8
@@ -70,14 +71,21 @@ def source_excerpt(checkout, files, path, start):
         raise ValueError("Specify a tracked regular file and a positive start line")
     if int(git(checkout, "cat-file", "-s", oid)) > MAX_BLOB_BYTES:
         raise ValueError("Tracked file exceeds the read limit")
-    lines = git(checkout, "cat-file", "blob", oid).decode().splitlines()
+    try:
+        lines = git(checkout, "cat-file", "blob", oid).decode().splitlines()
+    except UnicodeDecodeError as error:
+        raise ValueError("Tracked file is not UTF-8 text") from error
     if start > len(lines):
         raise ValueError("Start line is beyond the tracked file")
     numbered = (f"{i}: {line}" for i, line in enumerate(lines[start - 1:start + 119], start))
     return "\n".join(numbered)[:11000]
 
 
-def messages(key, conversation):
+class RetryableAPIError(RuntimeError):
+    pass
+
+
+def request_message(key, conversation):
     body = json.dumps({"model": MODEL, "max_tokens": 3400, "system": SYSTEM,
                        "messages": conversation, "tools": TOOLS})
     connection = HTTPSConnection("api.anthropic.com", timeout=65)
@@ -90,10 +98,22 @@ def messages(key, conversation):
         if response.status != 200:
             error = result.get("error", {})
             detail = str(error.get("message", "")).replace(key, "[redacted]")[:350]
-            raise RuntimeError(f"Anthropic API HTTP {response.status} ({error.get('type', 'unknown')}): {detail}")
+            message = f"Anthropic API HTTP {response.status} ({error.get('type', 'unknown')}): {detail}"
+            error_type = RetryableAPIError if response.status == 429 or response.status >= 500 else RuntimeError
+            raise error_type(message)
         return result["content"]
     finally:
         connection.close()
+
+
+def messages(key, conversation):
+    for attempt in range(3):
+        try:
+            return request_message(key, conversation)
+        except (RetryableAPIError, ConnectionError, TimeoutError):
+            if attempt == 2:
+                raise
+            time.sleep(2 ** (attempt + 1))
 
 
 def apply_candidate(checkout, files, edits):
