@@ -11,6 +11,10 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location("repair_ci", Path(__file__).with_name("repair-ci.py"))
 repair = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(repair)
+anthropic_spec = importlib.util.spec_from_file_location("repair_anthropic",
+                                                        Path(__file__).with_name("repair-anthropic.py"))
+anthropic = importlib.util.module_from_spec(anthropic_spec)
+anthropic_spec.loader.exec_module(anthropic)
 
 SHA = "a" * 40
 COMMIT = {"OID": SHA, "statusCheckRollup": {"contexts": {"nodes": [
@@ -20,6 +24,58 @@ COMMIT = {"OID": SHA, "statusCheckRollup": {"contexts": {"nodes": [
 
 
 class RepairTests(unittest.TestCase):
+    def test_scheduled_inference_skips_recent_heads_and_active_checks(self):
+        recent = {"committedDate": repair.datetime.now(repair.timezone.utc).isoformat()}
+        self.assertFalse(repair.settled_for_inference(recent))
+        old = {**COMMIT, "committedDate": "2000-01-01T00:00:00Z"}
+        self.assertTrue(repair.settled_for_inference(old))
+        waiting = {**old, "statusCheckRollup": {"contexts": {"nodes": [{"status": "IN_PROGRESS"}]}}}
+        self.assertFalse(repair.settled_for_inference(waiting))
+
+    def test_anthropic_source_tool_can_read_only_indexed_bounded_blobs(self):
+        files = {"source.swift": SHA}
+        with patch.object(anthropic, "git", side_effect=[b"20", b"line one\nline two\n"]) as git:
+            self.assertEqual(anthropic.source_excerpt(Path("."), files, "source.swift", 2), "2: line two")
+            with self.assertRaises(ValueError):
+                anthropic.source_excerpt(Path("."), files, "../outside", 1)
+            self.assertEqual(git.call_count, 2)
+
+    def test_anthropic_reports_nontext_files_to_the_model(self):
+        with patch.object(anthropic, "git", side_effect=[b"1", b"\xff"]):
+            with self.assertRaisesRegex(ValueError, "not UTF-8"):
+                anthropic.source_excerpt(Path("."), {"data.bin": SHA}, "data.bin", 1)
+
+    def test_anthropic_retries_temporary_api_errors(self):
+        with patch.object(anthropic, "request_message", side_effect=[
+            anthropic.RetryableAPIError("temporary"), [{"type": "text", "text": "ok"}],
+        ]) as request, patch.object(anthropic.time, "sleep") as sleep:
+            self.assertEqual(anthropic.messages("key", []), [{"type": "text", "text": "ok"}])
+            self.assertEqual(request.call_count, 2)
+            sleep.assert_called_once_with(2)
+
+    def test_anthropic_accepts_only_exact_tracked_replacements(self):
+        with TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            source = checkout / "source.swift"
+            source.write_bytes(b"let count = 10\n")
+            edits = [{"path": "source.swift", "before": "count = 10", "after": "count = 20"}]
+            with self.assertRaises(ValueError):
+                anthropic.apply_candidate(checkout, {}, edits)
+            with patch.object(anthropic, "git", side_effect=[b"15", b"let count = 10\n"]):
+                anthropic.apply_candidate(checkout, {"source.swift": SHA}, edits)
+            self.assertEqual(source.read_bytes(), b"let count = 20\n")
+
+    def test_anthropic_preserves_crlf_for_multiline_replacements(self):
+        with TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            source = checkout / "source.swift"
+            original = b"first\r\nsecond\r\n"
+            source.write_bytes(original)
+            edits = [{"path": "source.swift", "before": "first\nsecond", "after": "other\nsecond"}]
+            with patch.object(anthropic, "git", side_effect=[b"15", original]):
+                anthropic.apply_candidate(checkout, {"source.swift": SHA}, edits)
+            self.assertEqual(source.read_bytes(), b"other\r\nsecond\r\n")
+
     def test_context_and_agent_artifacts_have_independent_deduplication(self):
         first, second, expired = "a" * 64, "b" * 64, "c" * 64
         artifacts = [
@@ -53,7 +109,7 @@ class RepairTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             args = argparse.Namespace(repository="SkinKit", caller="Provenance-Emu/SkinKit",
-                                      pr=None, dry_run=True, scan_only=False, retry=False, output=root / "outputs", context=root / "context")
+                                      pr=None, dry_run=True, scan_only=False, retry=False, scheduled_agent=False, output=root / "outputs", context=root / "context")
             with patch.object(repair, "candidates", return_value=[candidate]), \
                  patch.object(repair, "prior_artifacts", return_value=set()), \
                  patch.object(repair, "current") as current, patch.object(repair, "prompt_for") as prompt:
@@ -98,7 +154,7 @@ class RepairTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             args = argparse.Namespace(repository="SkinKit", caller="Provenance-Emu/SkinKit",
-                                      pr=None, dry_run=False, scan_only=False, retry=False, output=root / "outputs", context=root / "context")
+                                      pr=None, dry_run=False, scan_only=False, retry=False, scheduled_agent=False, output=root / "outputs", context=root / "context")
             with patch.object(repair, "candidates", return_value=[first, second]), \
                  patch.object(repair, "prior_artifacts", return_value=set()), \
                  patch.object(repair, "current", side_effect=[subprocess.CalledProcessError(1, "gh"), True]), \

@@ -24,8 +24,18 @@ on:
         description: Revisit prior artifacts for one explicitly selected repository
         type: boolean
         default: false
+      provider:
+        description: Inference provider authorized for the caller
+        type: string
+        default: codex
+      scheduled_agent:
+        description: Consider only settled pull requests for unattended inference
+        type: boolean
+        default: false
     secrets:
       openai_api_key:
+        required: false
+      anthropic_api_key:
         required: false
 
 permissions: {}
@@ -36,7 +46,9 @@ concurrency:
 
 jobs:
   scan:
-    if: github.repository == 'Provenance-Emu/SkinKit'
+    if: |
+      (github.repository == 'Provenance-Emu/SkinKit' && inputs.provider == 'codex') ||
+      (github.repository == 'Provenance-Emu/Provenance' && inputs.provider == 'anthropic')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -64,6 +76,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           SCAN_ONLY: ${{ inputs.scan_only }}
           RETRY: ${{ inputs.retry }}
+          SCHEDULED_AGENT: ${{ inputs.scheduled_agent }}
         run: |
           args=(--caller "$GITHUB_REPOSITORY" --context "$RUNNER_TEMP/repair-context" --output "$GITHUB_OUTPUT")
           [[ -z "$TARGET_REPOSITORY" ]] || args+=(--repository "$TARGET_REPOSITORY")
@@ -71,6 +84,7 @@ jobs:
           [[ "$DRY_RUN" != true ]] || args+=(--dry-run)
           [[ "$SCAN_ONLY" != true ]] || args+=(--scan-only)
           [[ "$RETRY" != true ]] || args+=(--retry)
+          [[ "$SCHEDULED_AGENT" != true ]] || args+=(--scheduled-agent)
           python3 scripts/repair-ci.py scan "${args[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: steps.scan.outputs.count != '0'
@@ -93,12 +107,12 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Require a Codex API credential
+      - name: Require the selected provider credential
         env:
-          HAS_API_KEY: ${{ secrets.openai_api_key != '' }}
+          HAS_API_KEY: ${{ (inputs.provider == 'codex' && secrets.openai_api_key != '') || (inputs.provider == 'anthropic' && secrets.anthropic_api_key != '') }}
         run: |
           if [[ "$HAS_API_KEY" != true ]]; then
-            echo '::error::Manual Codex execution requires an eligible API credential.'
+            echo '::error::Manual agent execution requires an eligible API credential.'
             exit 1
           fi
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -117,7 +131,21 @@ jobs:
         with:
           name: repair-context
           path: ${{ runner.temp }}/repair-context
+      - name: Recheck the candidate before spending provider time
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FINGERPRINT: ${{ matrix.fingerprint }}
+          METADATA_SHA256: ${{ matrix.metadata_sha256 }}
+          SCHEDULED_AGENT: ${{ inputs.scheduled_agent }}
+        run: |
+          args=()
+          [[ "$SCHEDULED_AGENT" != true ]] || args+=(--scheduled-agent)
+          python3 toolkit/scripts/repair-ci.py verify \
+            --metadata "$RUNNER_TEMP/repair-context/$FINGERPRINT/metadata.json" \
+            --metadata-sha256 "$METADATA_SHA256" --output "$GITHUB_OUTPUT" "${args[@]}"
       - name: Prepare sandbox paths
+        if: inputs.provider == 'codex' && steps.verify.outputs.current == 'true'
         run: |
           sudo adduser --system --home /home/codex-agent --shell /bin/bash --group codex-agent
           # Match the action's supported Ubuntu setup. Give the agent write access only to its checkout.
@@ -129,6 +157,7 @@ jobs:
           sudo -u codex-agent -H git config --global --add safe.directory "$GITHUB_WORKSPACE/target"
           mkdir -p "$RUNNER_TEMP/repair-result"
       - name: Diagnose and propose a repair
+        if: inputs.provider == 'codex' && steps.verify.outputs.current == 'true'
         id: codex
         uses: openai/codex-action@1d82a3dba7c7988ec71ecae1ed5b8e8db96495c5 # v1
         with:
@@ -140,14 +169,26 @@ jobs:
           codex-user: codex-agent
           allow-bots: true
           effort: low
+      - name: Diagnose and propose a repair using read-only source tools
+        if: inputs.provider == 'anthropic' && steps.verify.outputs.current == 'true'
+        id: anthropic
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.anthropic_api_key }}
+          FINGERPRINT: ${{ matrix.fingerprint }}
+          SOURCE_SHA: ${{ matrix.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/repair-result"
+          python3 toolkit/scripts/repair-anthropic.py --checkout target \
+            --prompt "$RUNNER_TEMP/repair-context/$FINGERPRINT/prompt.txt" \
+            --expected-sha "$SOURCE_SHA" --summary "$RUNNER_TEMP/repair-result/summary.txt"
       - name: Package a bounded patch
         id: seal
-        if: always() && steps.codex.outcome != 'skipped'
+        if: always() && (steps.codex.outcome != 'skipped' || steps.anthropic.outcome != 'skipped')
         env:
           GH_TOKEN: ${{ github.token }}
           FINGERPRINT: ${{ matrix.fingerprint }}
           METADATA_SHA256: ${{ matrix.metadata_sha256 }}
-          AGENT_OUTCOME: ${{ steps.codex.outcome }}
+          AGENT_OUTCOME: ${{ inputs.provider == 'anthropic' && steps.anthropic.outcome || steps.codex.outcome }}
           AGENT_SUMMARY: ${{ steps.codex.outputs.final-message }}
         run: |
           if [[ -n "$AGENT_SUMMARY" ]]; then
