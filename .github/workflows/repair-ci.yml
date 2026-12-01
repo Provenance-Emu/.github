@@ -10,6 +10,10 @@ on:
         default: false
 permissions:
   contents: read
+  checks: read
+  pull-requests: read
+  issues: read
+  statuses: read
 concurrency:
   group: repair-ci
   cancel-in-progress: false

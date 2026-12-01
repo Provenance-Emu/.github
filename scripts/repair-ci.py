@@ -27,8 +27,8 @@ query($repo:String!,$after:String) {
    nodes {number url headRefName headRefOid isCrossRepository headRepository{nameWithOwner}
     reviewDecision
     reviewThreads(first:100){nodes{id isResolved isOutdated}}
-    comments(last:30){nodes{author{login} body url}}
-    commits(last:1){nodes{commit{OID:oid CHECKS}}}
+    comments(last:30){nodes{author{login} body url updatedAt}}
+    commits(last:1){nodes{commit{OID:oid committedDate CHECKS}}}
    }
   }
  }
@@ -54,6 +54,8 @@ def reasons(commit, pr=None):
         for comment in pr["comments"]["nodes"]:
             body = comment["body"]
             if (comment.get("author") or {}).get("login") != "qodo-free-for-open-source-projects":
+                continue
+            if comment["updatedAt"] < commit["committedDate"] or pr["reviewDecision"] == "APPROVED":
                 continue
             if "Code Review by Qodo" in body and re.search(r"\d+\.\s*.{1,500}?🐞", body):
                 fingerprint = hashlib.sha256(body.encode()).hexdigest()[:12]
