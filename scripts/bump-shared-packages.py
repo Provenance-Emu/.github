@@ -143,12 +143,62 @@ def bump_lock(path, only, log):
     return updated != text
 
 
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+
+def same_update(base, previous, ancestor, candidate):
+    # The subject records the sorted package names and target versions.
+    if git("show", "-s", "--format=%s", previous) != git("show", "-s", "--format=%s", candidate):
+        return False
+
+    def paths(before, after):
+        return git("diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z", before, after)
+
+    if paths(ancestor, previous) != paths(base, candidate):
+        return False
+
+    # Apply the entire existing PR to today's base. A clean result must match the
+    # newly generated tree, including edits elsewhere in the same manifest.
+    merged = subprocess.run(["git", "merge-tree", "--write-tree", "--merge-base=" + ancestor,
+                             base, previous], stdout=subprocess.PIPE)
+    if merged.returncode == 1:  # the existing PR conflicts with the current base
+        return False
+    merged.check_returncode()
+    return merged.stdout.strip() == git("rev-parse", candidate + "^{tree}").strip()
+
+
+def sync_branch(branch):
+    ref = "refs/heads/" + branch
+    candidate = git("rev-parse", "HEAD").decode().strip()
+    base = git("rev-parse", "HEAD^").decode().strip()
+    remote = git("ls-remote", "--refs", "origin", ref).split()
+    previous = remote[0].decode() if remote else ""
+    if previous:
+        # Actions checkouts are shallow. Ask for the true fork point rather than
+        # assuming the bot branch is one commit ahead or fetching the app history.
+        git("fetch", "--quiet", "--no-tags", "--depth=1", "origin", previous)
+        comparison = api(f"repos/{os.environ['GITHUB_REPOSITORY']}/compare/{base}...{previous}")
+        ancestor = comparison["merge_base_commit"]["sha"]
+        if subprocess.run(["git", "cat-file", "-e", ancestor], stderr=subprocess.DEVNULL).returncode:
+            git("fetch", "--quiet", "--no-tags", "--depth=1", "origin", ancestor)
+        if same_update(base, previous, ancestor, candidate):
+            print("Existing update still matches the generated package changes; keeping its CI.")
+            return
+    # Another writer may have updated the bot branch since we inspected it.
+    git("push", "--force-with-lease=" + ref + ":" + previous, "origin", candidate + ":" + ref)
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--summary")
     parser.add_argument("--changed-files", help="write NUL-separated paths rewritten by this run")
     parser.add_argument("--only", help="bump this package only")
+    parser.add_argument("--sync-branch", metavar="BRANCH", help="publish the generated HEAD if its update changed")
     arguments = parser.parse_args()
+    if arguments.sync_branch:
+        sync_branch(arguments.sync_branch)
+        return
 
     log, files = {}, []
     for path in tracked(MANIFESTS):
