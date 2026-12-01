@@ -24,6 +24,16 @@ COMMIT = {"OID": SHA, "statusCheckRollup": {"contexts": {"nodes": [
 
 
 class RepairTests(unittest.TestCase):
+    def test_scheduled_order_rotates_repositories_and_reserves_a_review_slot(self):
+        def candidate(repo, number, signal):
+            return {"repository": repo, "number": number, "signals": [signal]}
+
+        checks = [candidate("A", 10, "Failed check: Build"), candidate("A", 11, "Failed check: Lint"),
+                  candidate("B", 12, "Failed check: Tests")]
+        review = candidate("C", 14, "Open review thread")
+        self.assertEqual(repair.scheduled_order(checks + [review], hour=0), [checks[0], review, checks[2], checks[1]])
+        self.assertEqual(repair.scheduled_order(checks + [review], hour=1), [checks[2], review, checks[0], checks[1]])
+
     def test_scheduled_inference_skips_recent_heads_and_active_checks(self):
         recent = {"committedDate": repair.datetime.now(repair.timezone.utc).isoformat()}
         self.assertFalse(repair.settled_for_inference(recent))
