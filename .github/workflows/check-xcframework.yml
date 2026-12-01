@@ -11,10 +11,12 @@ permissions:
 jobs:
   archive:
     name: Archive all declared platforms
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
     steps:
+      - name: Verify Xcode 27
+        run: xcodebuild -version | grep -E '^Xcode 27([.]|$)'
       - uses: actions/checkout@v4
         with:
           path: package

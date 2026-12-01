@@ -34,15 +34,15 @@ env:
 
 jobs:
   build:
-    # A Swift interface loads in the compiler that wrote it or a newer one, so build with
-    # the oldest Xcode the apps use. Xcode 27 writes module selectors (`Module::Type`)
-    # that Xcode 26 cannot read.
-    runs-on: macos-26
+    # Build with the first Xcode 27 release so all 27.x consumers can import it.
+    runs-on: xcode-27
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
     outputs:
       sha: ${{ steps.source.outputs.sha }}
     steps:
+      - name: Verify Xcode 27
+        run: xcodebuild -version | grep -E '^Xcode 27([.]|$)'
       - name: Validate version
         shell: bash
         run: |

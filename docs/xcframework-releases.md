@@ -58,11 +58,9 @@ let libraryType: Product.Library.LibraryType? = environment["PV_XCFRAMEWORK_BUIL
 
 ## Which Xcode builds a release
 
-Xcode 26.3, the oldest Xcode the apps build with. A `.swiftinterface` loads in the
-compiler that wrote it or a newer one; Xcode 27 writes module selectors (`Module::Type`)
-that Xcode 26 cannot read. The first releases cut by this workflow (PVSystems 1.0.2,
-PVSyncRules 1.0.3, PVHelp 1.0.1, PVLibrarySnapshot 1.0.1, PVWebServer 1.3.4) were built
-with Xcode 27 and are superseded; do not pin them.
+Release and PR builds use Xcode 27.0 on the GitHub-hosted `xcode-27` image.
+Using the first compiler in the 27 series lets apps import these Swift interfaces
+with Xcode 27.0 and later 27.x releases.
 
 ## Rules for the code
 
