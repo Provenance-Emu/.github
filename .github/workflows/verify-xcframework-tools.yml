@@ -1,0 +1,37 @@
+name: Verify XCFramework tools
+on:
+  pull_request:
+    paths:
+      - 'scripts/*xcframework*.sh'
+      - 'scripts/set-binary-release.sh'
+      - '.github/workflows/*xcframework*.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/*xcframework*.sh'
+      - 'scripts/set-binary-release.sh'
+      - '.github/workflows/*xcframework*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check archive destinations and binary manifest stamping
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in scripts/*xcframework*.sh scripts/set-binary-release.sh; do bash -n "$script"; done
+          platforms='{"platforms":[{"platformName":"ios"},{"platformName":"macos"},{"platformName":"watchos"},{"platformName":"tvos"},{"platformName":"visionos"}]}'
+          actual=$(scripts/xcframework-destinations.sh <<<"$platforms")
+          expected=$(printf '%s\n' 'iOS' 'iOS Simulator' 'macOS' 'watchOS' 'watchOS Simulator' 'tvOS' 'tvOS Simulator' 'visionOS' 'visionOS Simulator' 'macOS,variant=Mac Catalyst')
+          test "$actual" = "$expected"
+          work=$(mktemp -d)
+          printf '%s\n' 'let binaryRelease: (version: String, checksums: [String: String])? = nil' > "$work/Package.swift"
+          digest=$(printf 'artifact' | sha256sum | cut -d' ' -f1)
+          printf '%s\n' "$digest" > "$work/Kit.xcframework.zip.sha256"
+          scripts/set-binary-release.sh "$work/Package.swift" 1.2.3 "$work"
+          grep -Fq "(\"1.2.3\", [\"Kit\": \"$digest\"])" "$work/Package.swift"
