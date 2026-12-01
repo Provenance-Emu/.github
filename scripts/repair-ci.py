@@ -1,5 +1,6 @@
 """Select verified GitHub repair candidates and package read-only Codex results."""
 import argparse
+from datetime import datetime, timedelta, timezone
 from functools import cache
 import hashlib
 import json
@@ -28,10 +29,10 @@ query($repo:String!,$after:String) {
   nameWithOwner isArchived defaultBranchRef { name target { ... on Commit { OID:oid CHECKS } } }
   pullRequests(first:50,after:$after,states:OPEN) {
    pageInfo {endCursor hasNextPage}
-   nodes {number url headRefName headRefOid isCrossRepository headRepository{nameWithOwner}
+   nodes {number url headRefName headRefOid isDraft isCrossRepository headRepository{nameWithOwner}
     reviewDecision
     REVIEW_CONNECTIONS
-    commits(last:1){nodes{commit{OID:oid CHECKS}}}
+    commits(last:1){nodes{commit{OID:oid committedDate CHECKS}}}
    }
   }
  }
@@ -40,7 +41,7 @@ query($repo:String!,$after:String) {
     f"{name}(first:30){{pageInfo{{endCursor hasNextPage}} nodes{{{fields}}}}}"
     for name, fields in REVIEW_FIELDS.items()
 )).replace("CHECKS", """statusCheckRollup { contexts(first:100){nodes{
- ... on CheckRun {name conclusion detailsUrl} ... on StatusContext {context state targetUrl}
+ ... on CheckRun {name status conclusion detailsUrl} ... on StatusContext {context state targetUrl}
 }}}""")
 
 
@@ -49,6 +50,8 @@ MAX_PATCH_FILES = 30
 MAX_SIGNALS = 12
 MAX_AGENT_RUNS = 2
 MAX_REVIEW_PAGES = 10
+ACTIVE_PR_WINDOW = timedelta(minutes=25)
+ACTIVE_CHECKS = {"QUEUED", "IN_PROGRESS", "REQUESTED", "WAITING", "PENDING"}
 
 
 def gh_json(*args):
@@ -84,9 +87,11 @@ def reasons(commit, pr=None):
     signals = {}
     rollup = commit.get("statusCheckRollup") or {}
     for check in rollup.get("contexts", {}).get("nodes", []):
-        if (check.get("conclusion") or check.get("state")) in FAILED:
+        conclusion = check.get("conclusion") or check.get("state")
+        if conclusion in FAILED:
             name = check.get("name") or check["context"]
-            signals["check:" + name] = "Failed check: " + name + " " + (
+            prefix = "Check needs action: " if conclusion == "ACTION_REQUIRED" else "Failed check: "
+            signals["check:" + name] = prefix + name + " " + (
                 check.get("detailsUrl") or check.get("targetUrl") or "")
     if pr:
         if pr["reviewDecision"] == "CHANGES_REQUESTED":
@@ -132,7 +137,15 @@ def make_candidate(repository, ref, commit, pr=None):
     }
 
 
-def candidates(name):
+def settled_for_inference(commit):
+    if datetime.fromisoformat(commit["committedDate"].replace("Z", "+00:00")) > datetime.now(timezone.utc) - ACTIVE_PR_WINDOW:
+        return False
+    rollup = commit.get("statusCheckRollup") or {}
+    return not any((check.get("status") or check.get("state")) in ACTIVE_CHECKS
+                   for check in rollup.get("contexts", {}).get("nodes", []))
+
+
+def candidates(name, scheduled_agent=False):
     after = None
     while True:
         args = ["api", "graphql", "-f", "query=" + QUERY, "-f", "repo=" + name]
@@ -142,7 +155,7 @@ def candidates(name):
         base = repo["defaultBranchRef"]
         if repo["isArchived"] or not base:
             return
-        if not after:
+        if not after and not scheduled_agent:
             yield make_candidate(repo["nameWithOwner"], base["name"], base["target"])
         prs = repo["pullRequests"]
         for pr in prs["nodes"]:
@@ -154,8 +167,13 @@ def candidates(name):
             if commit["OID"] != pr["headRefOid"]:
                 continue
             try:
+                if scheduled_agent and (pr["isDraft"] or not settled_for_inference(commit)):
+                    continue
                 if complete_review_context(name, pr):
-                    yield make_candidate(repo["nameWithOwner"], pr["headRefName"], commit, pr)
+                    candidate = make_candidate(repo["nameWithOwner"], pr["headRefName"], commit, pr)
+                    if (not scheduled_agent or candidate and
+                            any(not signal.startswith("Check needs action: ") for signal in candidate["signals"])):
+                        yield candidate
             except (KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
                 print(f"Could not inspect {name}#{pr['number']}: {type(error).__name__}", file=sys.stderr)
         if not prs["pageInfo"]["hasNextPage"]:
@@ -253,7 +271,7 @@ def scan(args):
     finder_errors = []
     for repo in search:
         try:
-            selected.extend(candidate for candidate in candidates(repo) if candidate is not None
+            selected.extend(candidate for candidate in candidates(repo, args.scheduled_agent) if candidate is not None
                             and (not args.pr or candidate["number"] == args.pr))
         except (KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
             finder_errors.append(f"{repo}: {type(error).__name__}")
@@ -296,11 +314,15 @@ def scan(args):
         sys.exit("Could not inspect any selected repositories")
 
 
-def capture(args):
+def load_candidate(args):
     metadata = args.metadata.read_bytes()
     if hashlib.sha256(metadata).hexdigest() != args.metadata_sha256:
         raise ValueError("Candidate metadata does not match the scanner output")
-    candidate = json.loads(metadata)
+    return json.loads(metadata)
+
+
+def capture(args):
+    candidate = load_candidate(args)
     args.result.mkdir(parents=True, exist_ok=True)
     outcome, patch = "no_patch", b""
     if not current(candidate):
@@ -353,13 +375,19 @@ def main():
     scan_parser.add_argument("--dry-run", action="store_true")
     scan_parser.add_argument("--scan-only", action="store_true")
     scan_parser.add_argument("--retry", action="store_true")
+    scan_parser.add_argument("--scheduled-agent", action="store_true")
     scan_parser.add_argument("--caller", required=True)
     scan_parser.add_argument("--context", required=True, type=Path)
     scan_parser.add_argument("--output", required=True, type=Path)
     capture_parser = subcommands.add_parser("capture")
     for flag in ("metadata", "checkout", "result"):
         capture_parser.add_argument("--" + flag, required=True, type=Path)
-    capture_parser.add_argument("--metadata-sha256", required=True)
+    verify_parser = subcommands.add_parser("verify")
+    verify_parser.add_argument("--metadata", required=True, type=Path)
+    verify_parser.add_argument("--output", required=True, type=Path)
+    verify_parser.add_argument("--scheduled-agent", action="store_true")
+    for subcommand in (capture_parser, verify_parser):
+        subcommand.add_argument("--metadata-sha256", required=True)
     capture_parser.add_argument("--agent-outcome", required=True)
     args = parser.parse_args()
     if args.command == "scan":
@@ -367,7 +395,18 @@ def main():
             scan_parser.error("--pr requires a positive number and --repository")
         if args.retry and (args.scan_only or not args.repository):
             scan_parser.error("--retry requires an explicit agent run for one repository")
+        if args.scheduled_agent and (args.scan_only or args.retry or not args.repository):
+            scan_parser.error("--scheduled-agent requires one repository without scan-only or retry")
         scan(args)
+    elif args.command == "verify":
+        candidate = load_candidate(args)
+        verified = current(candidate)
+        if verified and args.scheduled_agent:
+            name = candidate["repository"].split("/", 1)[1]
+            verified = any(item and item["fingerprint"] == candidate["fingerprint"]
+                           for item in candidates(name, scheduled_agent=True))
+        with args.output.open("a") as output:
+            print("current=" + str(verified).lower(), file=output)
     else:
         capture(args)
 

@@ -24,6 +24,14 @@ COMMIT = {"OID": SHA, "statusCheckRollup": {"contexts": {"nodes": [
 
 
 class RepairTests(unittest.TestCase):
+    def test_scheduled_inference_skips_recent_heads_and_active_checks(self):
+        recent = {"committedDate": repair.datetime.now(repair.timezone.utc).isoformat()}
+        self.assertFalse(repair.settled_for_inference(recent))
+        old = {**COMMIT, "committedDate": "2000-01-01T00:00:00Z"}
+        self.assertTrue(repair.settled_for_inference(old))
+        waiting = {**old, "statusCheckRollup": {"contexts": {"nodes": [{"status": "IN_PROGRESS"}]}}}
+        self.assertFalse(repair.settled_for_inference(waiting))
+
     def test_anthropic_source_tool_can_read_only_indexed_bounded_blobs(self):
         files = {"source.swift": SHA}
         with patch.object(anthropic, "git", side_effect=[b"20", b"line one\nline two\n"]) as git:
@@ -90,7 +98,7 @@ class RepairTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             args = argparse.Namespace(repository="SkinKit", caller="Provenance-Emu/SkinKit",
-                                      pr=None, dry_run=True, scan_only=False, retry=False, output=root / "outputs", context=root / "context")
+                                      pr=None, dry_run=True, scan_only=False, retry=False, scheduled_agent=False, output=root / "outputs", context=root / "context")
             with patch.object(repair, "candidates", return_value=[candidate]), \
                  patch.object(repair, "prior_artifacts", return_value=set()), \
                  patch.object(repair, "current") as current, patch.object(repair, "prompt_for") as prompt:
@@ -135,7 +143,7 @@ class RepairTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             args = argparse.Namespace(repository="SkinKit", caller="Provenance-Emu/SkinKit",
-                                      pr=None, dry_run=False, scan_only=False, retry=False, output=root / "outputs", context=root / "context")
+                                      pr=None, dry_run=False, scan_only=False, retry=False, scheduled_agent=False, output=root / "outputs", context=root / "context")
             with patch.object(repair, "candidates", return_value=[first, second]), \
                  patch.object(repair, "prior_artifacts", return_value=set()), \
                  patch.object(repair, "current", side_effect=[subprocess.CalledProcessError(1, "gh"), True]), \
