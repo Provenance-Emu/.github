@@ -7,7 +7,7 @@ where the app asks for less, raises:
 
 - version requirements in Package.swift / Project.swift (`from:`, `.upToNextMajor`,
   `.upToNextMinor`, `exact`), on the line that names the package;
-- `minimumVersion` of Xcode package references in project.pbxproj;
+- `minimumVersion` and exact `version` of Xcode package references in project.pbxproj;
 - pins in Package.resolved / .package.resolved (version and revision).
 
 A new major version is reported, not applied. Revision and branch pins are left alone.
@@ -100,7 +100,7 @@ def bump_manifest(path, only, log):
 def bump_pbxproj(path, only, log):
     text = open(path).read()
     block = re.compile(r"(repositoryURL = \"[^\"]*github\.com/" + OWNER + r"/([A-Za-z0-9_-]+?)(?:\.git)?\";"
-                       r"\s*requirement = \{[^}]*?minimumVersion = )(\d+\.\d+\.\d+)(;)", re.S)
+                       r"\s*requirement = \{[^}]*?\b(?:minimumVersion|version) = )(\d+\.\d+\.\d+)(;)", re.S)
 
     def replace(match):
         name, current, release = match.group(2), match.group(3), latest(match.group(2))
