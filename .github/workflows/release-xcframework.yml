@@ -64,6 +64,15 @@ jobs:
       - id: source
         run: echo "sha=$(git -C package rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - run: xcodebuild -version
+      - name: Check for PVDependencies
+        id: dependencies
+        shell: bash
+        run: |
+          if grep -q 'Provenance-Emu/PVDependencies.git' package/Package.swift; then
+            echo "pvdependencies=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: Provenance-Emu/.github/.github/actions/cache-pvdependencies@c861188169209f75e7b25f25c3a38dcd6169460c
+        if: steps.dependencies.outputs.pvdependencies == 'true'
       - name: Build XCFrameworks
         shell: bash
         run: |
