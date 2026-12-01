@@ -188,11 +188,14 @@ def current(candidate):
     if candidate["kind"] == "pr":
         pr = gh_json("api", f"repos/{repository}/pulls/{candidate['number']}")
         head = pr["head"]
-        return (pr["state"] == "open" and (head["repo"] or {}).get("full_name") == repository
+        head_repo = head["repo"] or {}
+        return (pr["state"] == "open" and head_repo.get("full_name") == repository
+                and not head_repo.get("private")
                 and head["sha"] == sha and head["ref"] == ref)
     repo = gh_json("api", f"repos/{repository}")
     branch = gh_json("api", f"repos/{repository}/branches/{quote(ref, safe='')}")
-    return not repo["archived"] and repo["default_branch"] == ref and branch["commit"]["sha"] == sha
+    return (not repo["archived"] and not repo.get("private")
+            and repo["default_branch"] == ref and branch["commit"]["sha"] == sha)
 
 
 def prior_artifacts(repository, scan_only):
