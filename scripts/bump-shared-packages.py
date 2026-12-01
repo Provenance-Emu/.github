@@ -64,9 +64,9 @@ def latest(name, cache={}):
 
 
 def tracked(names):
-    files = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout.split("\n")
+    files = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout.split(b"\0")
     # A sparse checkout lists files it does not have.
-    return [f for f in files if f and os.path.basename(f) in names and os.path.isfile(f)]
+    return [path for path in map(os.fsdecode, files) if os.path.basename(path) in names and os.path.isfile(path)]
 
 
 def newer(current, target):
@@ -146,6 +146,7 @@ def bump_lock(path, only, log):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--summary")
+    parser.add_argument("--changed-files", help="write NUL-separated paths rewritten by this run")
     parser.add_argument("--only", help="bump this package only")
     arguments = parser.parse_args()
 
@@ -175,6 +176,10 @@ def main():
     if majors:
         summary += ["New major versions, not applied (they may break the API):", ""]
         summary += [f"- {name}: {current} → {target}" for name, current, target in majors] + [""]
+    if arguments.changed_files:
+        with open(arguments.changed_files, "wb") as changed:
+            for path in files:
+                changed.write(os.fsencode(path) + b"\0")
     if arguments.summary:
         open(arguments.summary, "w").write("\n".join(summary))
     print("\n".join(summary))
