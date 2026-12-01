@@ -11,6 +11,10 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location("repair_ci", Path(__file__).with_name("repair-ci.py"))
 repair = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(repair)
+anthropic_spec = importlib.util.spec_from_file_location("repair_anthropic",
+                                                        Path(__file__).with_name("repair-anthropic.py"))
+anthropic = importlib.util.module_from_spec(anthropic_spec)
+anthropic_spec.loader.exec_module(anthropic)
 
 SHA = "a" * 40
 COMMIT = {"OID": SHA, "statusCheckRollup": {"contexts": {"nodes": [
@@ -20,6 +24,19 @@ COMMIT = {"OID": SHA, "statusCheckRollup": {"contexts": {"nodes": [
 
 
 class RepairTests(unittest.TestCase):
+    def test_anthropic_source_tool_can_read_only_indexed_bounded_blobs(self):
+        files = {"source.swift": SHA}
+        with patch.object(anthropic, "git", side_effect=[b"20", b"line one\nline two\n"]) as git:
+            self.assertEqual(anthropic.source_excerpt(Path("."), files, "source.swift", 2), "2: line two")
+            with self.assertRaises(ValueError):
+                anthropic.source_excerpt(Path("."), files, "../outside", 1)
+            self.assertEqual(git.call_count, 2)
+
+    def test_anthropic_rejects_nonpatch_and_symlink_proposals(self):
+        for text in ("not a diff", "diff --git a/test b/test\nnew file mode 120000\n"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                anthropic.apply_candidate(Path("."), text)
+
     def test_context_and_agent_artifacts_have_independent_deduplication(self):
         first, second, expired = "a" * 64, "b" * 64, "c" * 64
         artifacts = [

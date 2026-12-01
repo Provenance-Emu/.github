@@ -24,8 +24,14 @@ on:
         description: Revisit prior artifacts for one explicitly selected repository
         type: boolean
         default: false
+      provider:
+        description: Inference provider authorized for the caller
+        type: string
+        default: codex
     secrets:
       openai_api_key:
+        required: false
+      anthropic_api_key:
         required: false
 
 permissions: {}
@@ -36,7 +42,9 @@ concurrency:
 
 jobs:
   scan:
-    if: github.repository == 'Provenance-Emu/SkinKit'
+    if: |
+      (github.repository == 'Provenance-Emu/SkinKit' && inputs.provider == 'codex') ||
+      (github.repository == 'Provenance-Emu/Provenance' && inputs.provider == 'anthropic')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -94,6 +102,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Require a Codex API credential
+        if: inputs.provider == 'codex'
         env:
           HAS_API_KEY: ${{ secrets.openai_api_key != '' }}
         run: |
@@ -118,6 +127,7 @@ jobs:
           name: repair-context
           path: ${{ runner.temp }}/repair-context
       - name: Prepare sandbox paths
+        if: inputs.provider == 'codex'
         run: |
           sudo adduser --system --home /home/codex-agent --shell /bin/bash --group codex-agent
           # Match the action's supported Ubuntu setup. Give the agent write access only to its checkout.
@@ -129,6 +139,7 @@ jobs:
           sudo -u codex-agent -H git config --global --add safe.directory "$GITHUB_WORKSPACE/target"
           mkdir -p "$RUNNER_TEMP/repair-result"
       - name: Diagnose and propose a repair
+        if: inputs.provider == 'codex'
         id: codex
         uses: openai/codex-action@1d82a3dba7c7988ec71ecae1ed5b8e8db96495c5 # v1
         with:
@@ -140,14 +151,26 @@ jobs:
           codex-user: codex-agent
           allow-bots: true
           effort: low
+      - name: Diagnose and propose a repair using read-only source tools
+        if: inputs.provider == 'anthropic'
+        id: anthropic
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.anthropic_api_key }}
+          FINGERPRINT: ${{ matrix.fingerprint }}
+          SOURCE_SHA: ${{ matrix.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/repair-result"
+          python3 toolkit/scripts/repair-anthropic.py --checkout target \
+            --prompt "$RUNNER_TEMP/repair-context/$FINGERPRINT/prompt.txt" \
+            --expected-sha "$SOURCE_SHA" --summary "$RUNNER_TEMP/repair-result/summary.txt"
       - name: Package a bounded patch
         id: seal
-        if: always() && steps.codex.outcome != 'skipped'
+        if: always() && (steps.codex.outcome != 'skipped' || steps.anthropic.outcome != 'skipped')
         env:
           GH_TOKEN: ${{ github.token }}
           FINGERPRINT: ${{ matrix.fingerprint }}
           METADATA_SHA256: ${{ matrix.metadata_sha256 }}
-          AGENT_OUTCOME: ${{ steps.codex.outcome }}
+          AGENT_OUTCOME: ${{ inputs.provider == 'anthropic' && steps.anthropic.outcome || steps.codex.outcome }}
           AGENT_SUMMARY: ${{ steps.codex.outputs.final-message }}
         run: |
           if [[ -n "$AGENT_SUMMARY" ]]; then
