@@ -2,6 +2,11 @@ name: Check package XCFrameworks
 on:
   workflow_call:
     inputs:
+      pvdependencies_version:
+        description: Tagged PVDependencies version resolved by the package
+        required: false
+        type: string
+        default: '1.0.0'
       modules:
         description: Framework modules in dependency order
         type: string
@@ -34,8 +39,10 @@ jobs:
           if grep -q 'Provenance-Emu/PVDependencies.git' package/Package.swift; then
             echo "pvdependencies=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: Provenance-Emu/.github/.github/actions/cache-pvdependencies@c861188169209f75e7b25f25c3a38dcd6169460c
+      - uses: Provenance-Emu/.github/.github/actions/cache-pvdependencies@876cd78e40e79a22e53c260895fa0b4f820a7c6e
         if: steps.dependencies.outputs.pvdependencies == 'true'
+        with:
+          version: ${{ inputs.pvdependencies_version }}
       - name: Archive all platforms and validate the SwiftPM manifest
         env:
           MODULES: ${{ inputs.modules }}
