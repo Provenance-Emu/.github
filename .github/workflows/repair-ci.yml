@@ -22,6 +22,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: readonly-repair-artifacts
+  cancel-in-progress: false
+
 jobs:
   scan:
     if: github.repository == 'Provenance-Emu/SkinKit'
@@ -117,6 +121,7 @@ jobs:
           allow-bots: true
           effort: low
       - name: Package a bounded patch
+        id: seal
         if: always() && steps.codex.outcome != 'skipped'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -134,7 +139,7 @@ jobs:
             --checkout target --result "$RUNNER_TEMP/repair-result" \
             --agent-outcome "$AGENT_OUTCOME"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always() && steps.codex.outcome != 'skipped'
+        if: always() && steps.seal.outcome == 'success'
         with:
           name: repair-${{ matrix.fingerprint }}
           path: |

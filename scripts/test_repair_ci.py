@@ -20,6 +20,12 @@ COMMIT = {"OID": SHA, "statusCheckRollup": {"contexts": {"nodes": [
 
 
 class RepairTests(unittest.TestCase):
+    def test_action_required_check_is_a_signal(self):
+        commit = {"OID": SHA, "statusCheckRollup": {"contexts": {"nodes": [
+            {"name": "Approval waiting", "conclusion": "ACTION_REQUIRED"},
+        ]}}}
+        self.assertIsNotNone(repair.make_candidate("Provenance-Emu/SkinKit", "main", commit))
+
     def test_rerun_with_same_failed_check_retains_fingerprint(self):
         first = repair.make_candidate("Provenance-Emu/SkinKit", "main", COMMIT)
         other = json.loads(json.dumps(COMMIT))
@@ -57,6 +63,36 @@ class RepairTests(unittest.TestCase):
             response["head"]["sha"] = SHA
             response["head"]["repo"]["full_name"] = "Someone/SkinKit"
             self.assertFalse(repair.current(candidate))
+
+    def test_review_connections_follow_subsequent_pages_at_same_head(self):
+        fields = {name: {"pageInfo": {"endCursor": name, "hasNextPage": True}, "nodes": []}
+                  for name in repair.REVIEW_FIELDS}
+        pr = {"number": 3, "headRefOid": SHA, **fields}
+
+        def next_page(*args):
+            connection = args[-1].split("=")[1]
+            return {"data": {"repository": {"pullRequest": {"headRefOid": SHA, connection: {
+                "pageInfo": {"hasNextPage": False}, "nodes": [{"id": connection}],
+            }}}}}
+
+        with patch.object(repair, "gh_json", side_effect=next_page):
+            self.assertTrue(repair.complete_review_context("SkinKit", pr))
+        for name in repair.REVIEW_FIELDS:
+            self.assertEqual(pr[name]["nodes"], [{"id": name}])
+
+    def test_failed_verification_does_not_block_another_candidate(self):
+        first = repair.make_candidate("Provenance-Emu/SkinKit", "main", COMMIT)
+        second = repair.make_candidate("Provenance-Emu/SkinKit", "main", {**COMMIT, "OID": "b" * 40})
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = argparse.Namespace(repository="SkinKit", caller="Provenance-Emu/SkinKit",
+                                      pr=None, dry_run=False, output=root / "outputs", context=root / "context")
+            with patch.object(repair, "candidates", return_value=[first, second]), \
+                 patch.object(repair, "prior_artifacts", return_value=set()), \
+                 patch.object(repair, "current", side_effect=[subprocess.CalledProcessError(1, "gh"), True]), \
+                 patch.object(repair, "prompt_for", return_value="evidence"):
+                repair.scan(args)
+            self.assertEqual([path.name for path in args.context.iterdir()], [second["fingerprint"]])
 
     def test_capture_writes_authenticated_patch_and_rejects_stale_heads(self):
         with TemporaryDirectory() as directory:
