@@ -137,6 +137,9 @@ def apply_candidate(checkout, files, edits):
             if target.read_bytes() != blob:
                 raise ValueError("Worktree file differs from the checked source blob")
             edited[path] = blob.decode()
+        if "\r\n" in edited[path] and "\n" not in edited[path].replace("\r\n", ""):
+            before = before.replace("\r\n", "\n").replace("\n", "\r\n")
+            after = after.replace("\r\n", "\n").replace("\n", "\r\n")
         if edited[path].count(before) != 1:
             raise ValueError(f"Replacement in {path} must match exactly once")
         edited[path] = edited[path].replace(before, after, 1)

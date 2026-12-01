@@ -65,6 +65,17 @@ class RepairTests(unittest.TestCase):
                 anthropic.apply_candidate(checkout, {"source.swift": SHA}, edits)
             self.assertEqual(source.read_bytes(), b"let count = 20\n")
 
+    def test_anthropic_preserves_crlf_for_multiline_replacements(self):
+        with TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            source = checkout / "source.swift"
+            original = b"first\r\nsecond\r\n"
+            source.write_bytes(original)
+            edits = [{"path": "source.swift", "before": "first\nsecond", "after": "other\nsecond"}]
+            with patch.object(anthropic, "git", side_effect=[b"15", original]):
+                anthropic.apply_candidate(checkout, {"source.swift": SHA}, edits)
+            self.assertEqual(source.read_bytes(), b"other\r\nsecond\r\n")
+
     def test_context_and_agent_artifacts_have_independent_deduplication(self):
         first, second, expired = "a" * 64, "b" * 64, "c" * 64
         artifacts = [
