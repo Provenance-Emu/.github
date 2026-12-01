@@ -1,5 +1,6 @@
 """Dispatch repairs for current GitHub failures and actionable PR reviews."""
 import argparse
+import base64
 import datetime as dt
 import hashlib
 import json
@@ -92,10 +93,20 @@ def candidates(name):
 
 def cursor(path, payload=None):
     data = None if payload is None else json.dumps(payload).encode()
+    key = os.environ["CURSOR_API_KEY"]
+    authorization = base64.b64encode((key + ":").encode()).decode()
     req = urllib.request.Request("https://api.cursor.com/v1/" + path, data=data, headers={
-        "Authorization": "Bearer " + os.environ["CURSOR_API_KEY"], "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=45) as response:
-        return json.load(response)
+        "Authorization": "Basic " + authorization, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=45) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        # Cursor returns account/configuration errors as JSON; keep credentials out of diagnostics.
+        raw = error.read(2048).decode(errors="replace")
+        if key:
+            raw = raw.replace(key, "[redacted]").replace(authorization, "[redacted]")
+        print(f"Cloud agent service returned HTTP {error.code}: {raw[:600]}", file=sys.stderr)
+        raise
 
 
 def previous_agents():
