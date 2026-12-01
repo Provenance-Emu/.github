@@ -28,7 +28,7 @@ REVIEW_FIELDS = {
 QUERY = """
 query($repo:String!,$after:String) {
  repository(owner:"Provenance-Emu",name:$repo) {
-  nameWithOwner isArchived defaultBranchRef { name target { ... on Commit { OID:oid CHECKS } } }
+  nameWithOwner isArchived isPrivate defaultBranchRef { name target { ... on Commit { OID:oid CHECKS } } }
   pullRequests(first:50,after:$after,states:OPEN) {
    pageInfo {endCursor hasNextPage}
    nodes {number url headRefName headRefOid isDraft isCrossRepository headRepository{nameWithOwner}
@@ -155,7 +155,7 @@ def candidates(name, scheduled_agent=False):
             args += ["-f", "after=" + after]
         repo = gh_json(*args)["data"]["repository"]
         base = repo["defaultBranchRef"]
-        if repo["isArchived"] or not base:
+        if repo["isArchived"] or repo["isPrivate"] or not base:
             return
         if not after and not scheduled_agent:
             yield make_candidate(repo["nameWithOwner"], base["name"], base["target"])
