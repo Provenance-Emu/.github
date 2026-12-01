@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Provenance-Emu/.github
-          ref: ed04212c560725e8bc6272ff7debbb11fddf4869
+          ref: be3b4aa3fd7714d4cc95bc8e56dc0124c76ccf1d
           path: tools
           persist-credentials: false
       - id: source
@@ -103,7 +103,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Provenance-Emu/.github
-          ref: ed04212c560725e8bc6272ff7debbb11fddf4869
+          ref: be3b4aa3fd7714d4cc95bc8e56dc0124c76ccf1d
           path: tools
           persist-credentials: false
       - uses: actions/download-artifact@v4

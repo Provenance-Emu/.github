@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Provenance-Emu/.github
-          ref: 42ef2fa4394247c92689cf1f8eb187171473f6dc
+          ref: be3b4aa3fd7714d4cc95bc8e56dc0124c76ccf1d
           path: tools
           persist-credentials: false
       - name: Check for PVDependencies
