@@ -43,9 +43,11 @@ def inspect(archive, minimums):
             seen.add((platform, kind))
             architectures = lib["SupportedArchitectures"]
             versions = re.findall(r"^\s*minos\s+([0-9.]+)\s*$", output, re.M)
+            if not versions:
+                versions = re.findall(r"cmd LC_VERSION_MIN_[A-Z]+\s+cmdsize \d+\s+version ([0-9.]+)", output)
             if len(versions) != len(architectures):
                 raise ValueError(f"Missing Mach-O minimum OS in {member}")
-            floors = [max(minimums[platform], version(v)) for v in versions]
+            floors = [max(minimums.get(platform, ()), version(v)) for v in versions]
             if len(set(floors)) == 1:
                 slices[(platform, kind)] = floors[0]
             else:
@@ -55,7 +57,7 @@ def inspect(archive, minimums):
                 for arch, floor in zip(names, floors):
                     slices[(platform, f"{kind} ({arch})")] = floor
     expected = {(p, k) for p in minimums for k in (["Native"] if p in ("macos", "maccatalyst") else ["Device", "Simulator"])}
-    if seen != expected:
+    if expected and seen != expected:
         raise ValueError(f"{archive.name}: mismatched manifest and archive slices: {seen ^ expected}")
     return slices
 
