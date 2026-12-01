@@ -301,13 +301,15 @@ def scan(args):
                             and (not args.pr or candidate["number"] == args.pr))
         except (KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
             finder_errors.append(f"{repo}: {type(error).__name__}")
+    seen = prior_artifacts(args.caller, args.scan_only) if selected and not args.retry else set()
     if args.scheduled_agent:
         hour = int(datetime.now(timezone.utc).timestamp()) // 3600
-        selected = scheduled_order(selected, hour)
+        unseen = [candidate for candidate in selected if candidate["fingerprint"] not in seen]
+        duplicates = [candidate for candidate in selected if candidate["fingerprint"] in seen]
+        selected = scheduled_order(unseen, hour) + duplicates
     else:
         selected.sort(key=lambda item: (not has_failed_check(item), item["kind"] == "default",
                                         item["repository"], item["number"] or 0))
-    seen = prior_artifacts(args.caller, args.scan_only) if selected and not args.retry else set()
     matrix = []
     args.context.mkdir(parents=True, exist_ok=True)
     for candidate in selected:
