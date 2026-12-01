@@ -1,0 +1,34 @@
+name: Repair CI and PR reviews
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List candidates without launching cloud agents
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: repair-ci
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Find current failures and reviews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [[ "$DRY_RUN" == true ]]; then
+            python3 scripts/repair-ci.py
+          else
+            python3 scripts/repair-ci.py --dispatch
+          fi
