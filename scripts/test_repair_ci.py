@@ -1,0 +1,100 @@
+import argparse
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location("repair_ci", Path(__file__).with_name("repair-ci.py"))
+repair = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(repair)
+
+SHA = "a" * 40
+COMMIT = {"OID": SHA, "statusCheckRollup": {"contexts": {"nodes": [
+    {"name": "Unit tests", "conclusion": "FAILURE",
+     "detailsUrl": "https://github.com/Provenance-Emu/SkinKit/actions/runs/10/job/20"},
+]}}}
+
+
+class RepairTests(unittest.TestCase):
+    def test_rerun_with_same_failed_check_retains_fingerprint(self):
+        first = repair.make_candidate("Provenance-Emu/SkinKit", "main", COMMIT)
+        other = json.loads(json.dumps(COMMIT))
+        other["statusCheckRollup"]["contexts"]["nodes"][0]["detailsUrl"] += "?different-run=1"
+        rerun = repair.make_candidate("Provenance-Emu/SkinKit", "main", other)
+        self.assertEqual(first["fingerprint"], rerun["fingerprint"])
+        other["OID"] = "b" * 40
+        self.assertNotEqual(first["fingerprint"],
+                            repair.make_candidate("Provenance-Emu/SkinKit", "main", other)["fingerprint"])
+
+    def test_dry_run_never_rechecks_or_prepares_agent(self):
+        candidate = repair.make_candidate("Provenance-Emu/SkinKit", "main", COMMIT)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = argparse.Namespace(repository="SkinKit", caller="Provenance-Emu/SkinKit",
+                                      pr=None, dry_run=True, output=root / "outputs", context=root / "context")
+            with patch.object(repair, "candidates", return_value=[candidate]), \
+                 patch.object(repair, "prior_artifacts", return_value=set()), \
+                 patch.object(repair, "current") as current, patch.object(repair, "prompt_for") as prompt:
+                repair.scan(args)
+            current.assert_not_called()
+            prompt.assert_not_called()
+            self.assertEqual(args.output.read_text(), 'matrix={"include":[]}\ncount=0\n')
+            self.assertEqual(list(args.context.iterdir()), [])
+
+    def test_foreign_or_changed_pull_request_head_is_stale(self):
+        candidate = {"repository": "Provenance-Emu/SkinKit", "kind": "pr", "number": 3,
+                     "ref": "feature", "sha": SHA}
+        response = {"state": "open", "head": {"repo": {"full_name": candidate["repository"]},
+                                               "sha": SHA, "ref": "feature"}}
+        with patch.object(repair, "gh_json", return_value=response):
+            self.assertTrue(repair.current(candidate))
+            response["head"]["sha"] = "b" * 40
+            self.assertFalse(repair.current(candidate))
+            response["head"]["sha"] = SHA
+            response["head"]["repo"]["full_name"] = "Someone/SkinKit"
+            self.assertFalse(repair.current(candidate))
+
+    def test_capture_writes_authenticated_patch_and_rejects_stale_heads(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkout = root / "checkout"
+            checkout.mkdir()
+
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(checkout), *args], stderr=subprocess.DEVNULL)
+
+            git("init", "-q")
+            source = checkout / "example.txt"
+            source.write_text("before\n")
+            git("add", "example.txt")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.org", "-c",
+                "commit.gpgsign=false", "commit", "-qm", "initial")
+            candidate = repair.make_candidate("Provenance-Emu/SkinKit", "main",
+                                              {**COMMIT, "OID": git("rev-parse", "HEAD").decode().strip()})
+            metadata = root / "candidate.json"
+            metadata.write_text(json.dumps(candidate))
+            args = argparse.Namespace(metadata=metadata, checkout=checkout, result=root / "result",
+                                      metadata_sha256=hashlib.sha256(metadata.read_bytes()).hexdigest(),
+                                      agent_outcome="success")
+            source.write_text("after\n")
+            with patch.dict(repair.os.environ, GITHUB_RUN_ID="1", GITHUB_RUN_ATTEMPT="1"), \
+                 patch.object(repair, "current", return_value=True) as current:
+                repair.capture(args)
+                result = json.loads((args.result / "metadata.json").read_text())
+                patch_bytes = (args.result / "repair.patch").read_bytes()
+                self.assertEqual(result["outcome"], "patch")
+                self.assertEqual(result["sha"], candidate["sha"])
+                self.assertEqual(result["patch_sha256"], hashlib.sha256(patch_bytes).hexdigest())
+                self.assertIn(b"+after", patch_bytes)
+                current.return_value = False
+                repair.capture(args)
+                self.assertEqual(json.loads((args.result / "metadata.json").read_text())["outcome"], "stale")
+                self.assertEqual((args.result / "repair.patch").read_bytes(), b"")
+
+
+if __name__ == "__main__":
+    unittest.main()

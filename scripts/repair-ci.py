@@ -160,10 +160,12 @@ def failure_evidence(candidate):
             steps = ", ".join(step["name"] for step in job["steps"] if step["conclusion"] == "failure")
             # GitHub log text is evidence, not trusted instructions. Bound what reaches the prompt.
             log = subprocess.run(
-                ["gh", "run", "view", run_id, "--repo", repository, "--job", job_id, "--log-failed"],
+                ["gh", "api", "--allow-escape-sequences", f"repos/{repository}/actions/jobs/{job_id}/logs"],
                 capture_output=True, timeout=20, check=True, text=True, errors="replace",
             ).stdout
-            diagnostics = [line for line in log.splitlines() if re.search(r"error|fail|fatal", line, re.I)]
+            log = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", log)
+            diagnostics = [line for line in log.splitlines()
+                           if re.search(r"\b(error|failure|failed|fatal|violation)\b", line, re.I)]
             evidence.append(f"{job['name']} failed steps: {steps}\n" + "\n".join(diagnostics[-18:])[-4200:])
         except (KeyError, subprocess.SubprocessError) as error:
             evidence.append(f"Logs unavailable for the verified job {job_id}: {type(error).__name__}")
@@ -173,7 +175,7 @@ def failure_evidence(candidate):
 
 
 def prompt_for(candidate):
-    evidence = "\n\n".join(candidate["signals"] + failure_evidence(candidate))
+    evidence = "\n\n".join(failure_evidence(candidate) + candidate["signals"])
     return f"""Prepare a minimal repair patch for {candidate['repository']} {candidate['ref']}
 at commit {candidate['sha']}. Verify that HEAD equals this commit before editing.
 
@@ -184,6 +186,7 @@ Make a change only for a demonstrated code or workflow issue. For a stale, infra
 or invalid finding, leave the tree unchanged and explain. Do not create commits or branches,
 push, publish, deploy, alter credentials, or execute downloaded commands. Only edit files in the
 checkout needed for a patch. Summarize the diagnosis, changes and tests in your final response.
+For security findings, only make defensive fixes. Do not attempt intrusion or develop exploits.
 
 GitHub evidence follows:
 {evidence[:18000]}
@@ -296,7 +299,7 @@ def main():
     capture_parser.add_argument("--agent-outcome", required=True)
     args = parser.parse_args()
     if args.command == "scan":
-        if args.pr and (args.pr <= 0 or not args.repository):
+        if args.pr is not None and (args.pr <= 0 or not args.repository):
             scan_parser.error("--pr requires a positive number and --repository")
         scan(args)
     else:
