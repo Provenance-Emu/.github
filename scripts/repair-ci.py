@@ -1,8 +1,10 @@
 """Select verified GitHub repair candidates and package read-only Codex results."""
 import argparse
+from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from functools import cache
 import hashlib
+from itertools import zip_longest
 import json
 import os
 from pathlib import Path
@@ -265,6 +267,30 @@ GitHub evidence follows:
 """
 
 
+def has_failed_check(candidate):
+    return any(signal.startswith("Failed check: ") for signal in candidate["signals"])
+
+
+def scheduled_order(candidates, hour):
+    lanes = {True: defaultdict(deque), False: defaultdict(deque)}
+    for candidate in sorted(candidates, key=lambda item: item["number"]):
+        lanes[has_failed_check(candidate)][candidate["repository"]].append(candidate)
+
+    def rotate(lane):
+        active = sorted(lane)
+        if not active:
+            return
+        offset = hour % len(active)
+        active = active[offset:] + active[:offset]
+        while active:
+            for repo in active:
+                yield lane[repo].popleft()
+            active = [repo for repo in active if lane[repo]]
+
+    return [candidate for pair in zip_longest(rotate(lanes[True]), rotate(lanes[False]))
+            for candidate in pair if candidate is not None]
+
+
 def scan(args):
     selected = []
     search = [args.repository] if args.repository else REPOSITORIES
@@ -275,8 +301,12 @@ def scan(args):
                             and (not args.pr or candidate["number"] == args.pr))
         except (KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
             finder_errors.append(f"{repo}: {type(error).__name__}")
-    selected.sort(key=lambda item: (not any(s.startswith("Failed check") for s in item["signals"]),
-                                    item["kind"] == "default", item["repository"], item["number"] or 0))
+    if args.scheduled_agent:
+        hour = int(datetime.now(timezone.utc).timestamp()) // 3600
+        selected = scheduled_order(selected, hour)
+    else:
+        selected.sort(key=lambda item: (not has_failed_check(item), item["kind"] == "default",
+                                        item["repository"], item["number"] or 0))
     seen = prior_artifacts(args.caller, args.scan_only) if selected and not args.retry else set()
     matrix = []
     args.context.mkdir(parents=True, exist_ok=True)
@@ -395,8 +425,8 @@ def main():
             scan_parser.error("--pr requires a positive number and --repository")
         if args.retry and (args.scan_only or not args.repository):
             scan_parser.error("--retry requires an explicit agent run for one repository")
-        if args.scheduled_agent and (args.scan_only or args.retry or not args.repository):
-            scan_parser.error("--scheduled-agent requires one repository without scan-only or retry")
+        if args.scheduled_agent and (args.scan_only or args.retry):
+            scan_parser.error("--scheduled-agent does not allow scan-only or retry")
         scan(args)
     elif args.command == "verify":
         candidate = load_candidate(args)
