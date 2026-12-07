@@ -3,10 +3,10 @@ on:
   workflow_call:
     inputs:
       pvdependencies_version:
-        description: Tagged PVDependencies version resolved by the package
+        description: Tagged PVDependencies version to pre-fetch; empty takes the newest release
         required: false
         type: string
-        default: '1.0.0'
+        default: ''
       modules:
         description: Framework modules in dependency order
         type: string
@@ -39,7 +39,7 @@ jobs:
           if grep -q 'Provenance-Emu/PVDependencies.git' package/Package.swift; then
             echo "pvdependencies=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: Provenance-Emu/.github/.github/actions/cache-pvdependencies@d3f62b05cfcc7ff4c84be7b76c75cd2ed4dc7bd9
+      - uses: Provenance-Emu/.github/.github/actions/cache-pvdependencies@dcf3f4b1f0541084659ddac9346f443114f55762
         if: steps.dependencies.outputs.pvdependencies == 'true'
         with:
           version: ${{ inputs.pvdependencies_version }}
