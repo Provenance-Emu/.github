@@ -39,7 +39,7 @@ jobs:
           if grep -q 'Provenance-Emu/PVDependencies.git' package/Package.swift; then
             echo "pvdependencies=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: Provenance-Emu/.github/.github/actions/cache-pvdependencies@876cd78e40e79a22e53c260895fa0b4f820a7c6e
+      - uses: Provenance-Emu/.github/.github/actions/cache-pvdependencies@d3f62b05cfcc7ff4c84be7b76c75cd2ed4dc7bd9
         if: steps.dependencies.outputs.pvdependencies == 'true'
         with:
           version: ${{ inputs.pvdependencies_version }}

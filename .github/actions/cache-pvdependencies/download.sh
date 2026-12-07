@@ -13,6 +13,10 @@ case "$version" in
         sqlite=c8da44cdfa8a1533d2bee204cbe85fc2dffd662a8f176c6ec0b18c4e14cff428
         zipfoundation=22262aaffc6122b446fb641c382c220f44b2e9cc49b0852af0250be352f06b9d
         ;;
+    1.0.2)
+        sqlite=2e7d8dad24e19279a4b7d4dfccf393c0de22c9001c9a9d84679ea0230e2cf0bd
+        zipfoundation=a2dcbdca38ea015e33ff45c888f4a73afcaa8628a36934805c617c8287a8910f
+        ;;
     *) echo "Unsupported PVDependencies release: $version" >&2; exit 1 ;;
 esac
 base="https://github.com/Provenance-Emu/PVDependencies/releases/download/$version"
