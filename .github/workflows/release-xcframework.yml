@@ -160,11 +160,9 @@ jobs:
     needs: build
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
-    # One at a time per package, and never cancelled: a tag without its release assets
-    # is a version that cannot resolve.
-    concurrency:
-      group: xcframework-publish-${{ github.repository }}
-      cancel-in-progress: false
+    # No concurrency group: a group keeps one waiting job and drops the rest, which
+    # would lose a release, and nothing may cancel a job between its tag and its
+    # assets. Releases that publish together are told apart by the tag push instead.
     permissions:
       contents: write
     outputs:
@@ -184,26 +182,35 @@ jobs:
         with:
           name: xcframeworks
           path: dist
-      - name: Take the next patch version
-        if: ${{ inputs.version == '' }}
-        shell: bash
-        run: echo "VERSION=$(tools/scripts/auto-release.sh next-version package)" >> "$GITHUB_ENV"
       - name: Tag a commit that points at the binaries
         id: tag
         shell: bash
+        env:
+          REQUESTED: ${{ inputs.version }}
         run: |
+          set -euo pipefail
           cd package
-          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" > /dev/null; then
-            echo "Tag $VERSION already exists" >&2
-            exit 1
-          fi
-          ../tools/scripts/set-binary-release.sh Package.swift "$VERSION" ../dist
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "release: $VERSION" Package.swift
-          git tag "$VERSION"
-          git push origin "refs/tags/$VERSION"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          source=$(git rev-parse HEAD)
+          # The remote takes a tag once. An automatic release that loses the push to
+          # another release takes the version after it.
+          for _ in 1 2 3 4 5; do
+            version="${REQUESTED:-$(../tools/scripts/auto-release.sh next-version .)}"
+            ../tools/scripts/set-binary-release.sh Package.swift "$version" ../dist
+            git commit -m "release: $version" Package.swift
+            git tag "$version"
+            if git push origin "refs/tags/$version"; then
+              echo "VERSION=$version" >> "$GITHUB_ENV"
+              echo "version=$version" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            [[ -z "$REQUESTED" ]] || break
+            git tag -d "$version"
+            git reset --hard "$source"
+          done
+          echo "Could not tag $version" >&2
+          exit 1
       - name: Publish assets
         env:
           GH_TOKEN: ${{ github.token }}
