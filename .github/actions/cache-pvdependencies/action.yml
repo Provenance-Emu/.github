@@ -1,9 +1,9 @@
 name: Cache verified PVDependencies archives
-description: Fetch the pinned SQLite and ZIPFoundation archives using fresh release redirects.
+description: Fetch the released SQLite and ZIPFoundation archives using fresh release redirects.
 inputs:
   version:
-    description: Tagged PVDependencies release to cache
-    default: '1.0.0'
+    description: Tagged PVDependencies release to cache; empty takes the newest
+    default: ''
     required: false
   cache-path:
     description: SwiftPM package cache directory (the Xcode -packageCachePath value)
