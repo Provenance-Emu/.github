@@ -19,8 +19,14 @@ The tagged commit differs from the commit it was built from by one line of
 
 ## Releasing
 
-Run **Release XCFramework** from the package's Actions tab with the new version
-(`dry_run` builds and checks without tagging). Each package's `release.yml` calls
+**Every merge to `main` releases the next patch version.** The package's `release.yml`
+runs on the push, waits five minutes, and then builds and tags. A second merge inside
+that wait, or while the first is still building, cancels it and releases both together.
+A merge that changes only CI, docs or tests releases nothing.
+
+For a minor or major version, run **Release XCFramework** from the package's Actions tab
+with the version (`dry_run` builds and checks without tagging); later merges count up
+from it. A package with no release yet needs this once. Each package's `release.yml` calls
 [`release-xcframework.yml`](../.github/workflows/release-xcframework.yml) here, which:
 
 1. builds one dynamic framework per module and per platform the manifest declares (plus
