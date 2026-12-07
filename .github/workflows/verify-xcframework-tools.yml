@@ -4,12 +4,14 @@ on:
     paths:
       - 'scripts/*xcframework*.sh'
       - 'scripts/set-binary-release.sh'
+      - 'scripts/auto-release.sh'
       - '.github/workflows/*xcframework*.yml'
   push:
     branches: [main]
     paths:
       - 'scripts/*xcframework*.sh'
       - 'scripts/set-binary-release.sh'
+      - 'scripts/auto-release.sh'
       - '.github/workflows/*xcframework*.yml'
 
 permissions:
@@ -35,3 +37,35 @@ jobs:
           printf '%s\n' "$digest" > "$work/Kit.xcframework.zip.sha256"
           scripts/set-binary-release.sh "$work/Package.swift" 1.2.3 "$work"
           grep -Fq "(\"1.2.3\", [\"Kit\": \"$digest\"])" "$work/Package.swift"
+      - name: Check which merges release, and the version they get
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/auto-release.sh
+          plan() { scripts/auto-release.sh plan "$work/package" HEAD | head -n 1; }
+          work=$(mktemp -d)
+          git init -q --bare "$work/origin.git"
+          git init -q "$work/package"
+          git -C "$work/package" remote add origin "$work/origin.git"
+          commit() { git -C "$work/package" -c user.name=ci -c user.email=ci@example.com commit -q --allow-empty "$@"; }
+          mkdir "$work/package/Sources" "$work/package/Tests"
+          commit -m source
+          test "$(plan)" = 'release=false'
+          source=$(git -C "$work/package" rev-parse HEAD)
+          branch=$(git -C "$work/package" symbolic-ref --short HEAD)
+          for version in 1.0.9 1.0.10; do
+            git -C "$work/package" checkout -q --detach "$source"
+            commit -m "release: $version"
+            git -C "$work/package" tag "$version"
+          done
+          git -C "$work/package" tag v9.9.9
+          git -C "$work/package" checkout -q "$branch"
+          git -C "$work/package" push -q origin --tags
+          test "$(plan)" = 'release=false'
+          touch "$work/package/README.md" "$work/package/Tests/KitTests.swift"
+          git -C "$work/package" add . && commit -m docs
+          test "$(plan)" = 'release=false'
+          touch "$work/package/Sources/Kit.swift"
+          git -C "$work/package" add . && commit -m code
+          test "$(plan)" = 'release=true'
+          test "$(scripts/auto-release.sh next-version "$work/package")" = '1.0.11'
