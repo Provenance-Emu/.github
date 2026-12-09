@@ -4,7 +4,7 @@
 [bot]
 owner = "Provenance-Emu"
 # The app's user. The workflow sets PVBOT_LOGIN from the app token, which wins over this.
-login = "provenance-bot[bot]"
+login = "provenance-emu-bot[bot]"
 toolkit_repository = ".github"
 # A pull request or issue with one of these labels is never touched.
 hold_labels = ["hold", "Do NOT MERGE", "blocked", "WIP", "needs-manual-intervention"]
@@ -24,7 +24,7 @@ repositories = [
 # Pull requests the bot may update, fix and merge without being asked: opened by one of
 # `authors` on a branch matching `branches`, or carrying `label`. Never a fork or a draft.
 [bot.managed]
-authors = ["provenance-bot[bot]", "github-actions[bot]", "dependabot[bot]"]
+authors = ["provenance-emu-bot[bot]", "github-actions[bot]", "dependabot[bot]"]
 branches = ["deps/*", "dependabot/*", "sync/*", "bot/*"]
 label = "automerge"
 

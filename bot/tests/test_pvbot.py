@@ -10,7 +10,7 @@ from pvbot.engine import Engine, load_config  # noqa: E402
 from pvbot.github import GitHubError, parse_repository  # noqa: E402
 
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
-BOT = "provenance-bot[bot]"
+BOT = "provenance-emu-bot[bot]"
 
 
 def pull(**changes):
@@ -190,7 +190,7 @@ class ParseTests(unittest.TestCase):
         data = {"name": "SkinKit", "defaultBranchRef": {"name": "main"}, "issues": {"nodes": []}, "pullRequests": {"nodes": [{
             "number": 1, "title": "t", "body": None, "url": "u", "isDraft": False, "isCrossRepository": False,
             "createdAt": "2026-12-08T10:00:00Z", "updatedAt": "2026-12-08T10:00:00Z", "additions": 1, "deletions": 0,
-            "author": {"login": "provenance-bot", "__typename": "Bot"}, "headRefName": "deps/x", "headRefOid": "f" * 40,
+            "author": {"login": "provenance-emu-bot", "__typename": "Bot"}, "headRefName": "deps/x", "headRefOid": "f" * 40,
             "baseRefName": "main", "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "reviewDecision": None,
             "labels": {"nodes": []}, "reviewThreads": {"nodes": []}, "comments": {"nodes": []},
             "commits": {"nodes": [{"commit": {"committedDate": "2026-12-08T10:00:00Z", "statusCheckRollup": None}}]}}]}}
