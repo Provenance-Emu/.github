@@ -1,0 +1,66 @@
+# Provenance Bot configuration. Plugins run in the order their tables appear here.
+# Per-repository values go in [overrides.<repo>.<plugin>].
+
+[bot]
+owner = "Provenance-Emu"
+# The app's user. The workflow sets PVBOT_LOGIN from the app token, which wins over this.
+login = "provenance-emu-bot[bot]"
+toolkit_repository = ".github"
+# A pull request or issue with one of these labels is never touched.
+hold_labels = ["hold", "Do NOT MERGE", "blocked", "WIP", "needs-manual-intervention"]
+# Extra folders of plugin files, relative to where the bot runs.
+plugin_paths = []
+repositories = [
+  "Provenance", "iCube", ".github", "wiki", "skins", "emulator-content-server", "provenance-emu.github.io",
+  "ContinuityKit", "GamepadKit", "SkinKit",
+  "PVCloudSync", "PVContinuity", "PVDependencies", "PVHashing", "PVHelp", "PVLibrary", "PVLibrarySnapshot",
+  "PVLogging", "PVLookup", "PVPatchEngine", "PVRemoteLibrary", "PVSlangRuntime", "PVSupport", "PVSyncRules",
+  "PVSystems", "PVWebServer", "PVWidgets",
+  "Core-Atari800", "Core-Beetle-PSX", "Core-FCEUX", "Core-Gambatte", "Core-Gen-Plus-GX", "Core-Mednafen",
+  "Core-Mupen64Plus", "Core-PicoDrive", "Core-PokeMini", "Core-PPSSPP", "Core-ProSystem", "Core-SNES9x",
+  "Core-Stella", "Core-VirtualJaguar", "Core-VisualBoyAdvance",
+]
+
+# Pull requests the bot may update, fix and merge without being asked: opened by one of
+# `authors` on a branch matching `branches`, or carrying `label`. Never a fork or a draft.
+[bot.managed]
+authors = ["provenance-emu-bot[bot]", "github-actions[bot]", "dependabot[bot]"]
+branches = ["deps/*", "dependabot/*", "sync/*", "bot/*"]
+label = "automerge"
+
+[plugins.labels]
+rules = [
+  { label = "dependencies", pattern = "^(deps|dependabot)/", fields = ["branch"], on = ["pull_request"] },
+]
+
+[plugins.ci_retry]
+
+[plugins.update_branch]
+
+[plugins.agent_fix]
+
+[plugins.automerge]
+
+[plugins.digest]
+
+[overrides.Provenance.automerge]
+method = "squash"
+
+[overrides.Provenance.labels]
+rules = [
+  { label = "dependencies", pattern = "^(deps|dependabot)/", fields = ["branch"], on = ["pull_request"] },
+  { label = "crash", pattern = "(?i)\\bcrash(es|ed|ing)?\\b" },
+  { label = "tvOS", pattern = "(?i)\\b(tvos|apple ?tv)\\b" },
+  { label = "netplay", pattern = "(?i)\\bnetplay\\b" },
+  { label = "save-states", pattern = "(?i)\\bsave ?states?\\b" },
+  { label = "skins", pattern = "(?i)\\b(skin|skins|deltaskin)\\b" },
+  { label = "cloudkit", pattern = "(?i)\\b(icloud|cloudkit)\\b" },
+  { label = "controller-related", pattern = "(?i)\\b(controller|gamepad|dualsense|joy-?con|mfi)\\b" },
+  { label = "core: Dolphin", pattern = "(?i)\\b(dolphin|gamecube|wii)\\b" },
+  { label = "core: PPSSPP", pattern = "(?i)\\b(ppsspp|psp)\\b" },
+  { label = "core: Mupen", pattern = "(?i)\\b(mupen|n64|nintendo 64)\\b" },
+  { label = "core: Flycast", pattern = "(?i)\\b(flycast|dreamcast)\\b" },
+]
+
+[sinks.discord]
+levels = ["attention"]

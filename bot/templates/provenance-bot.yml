@@ -1,0 +1,24 @@
+name: Provenance Bot
+
+# Optional. The bot already looks at this repository every 15 minutes; copy this file to
+# .github/workflows/ to have it answer new issues, pushes and finished checks at once.
+# It runs from the base branch and never checks out pull request code.
+on:
+  issues:
+    types: [opened, reopened]
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
+  check_suite:
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  bot:
+    permissions:
+      contents: read
+    uses: Provenance-Emu/.github/.github/workflows/bot.yml@main
+    with:
+      repository: ${{ github.event.repository.name }}
+      number: ${{ github.event.issue.number || github.event.pull_request.number }}
+    secrets: inherit
