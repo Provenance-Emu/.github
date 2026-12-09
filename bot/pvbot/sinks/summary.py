@@ -14,6 +14,7 @@ class SummarySink(Sink):
             return
         lines = []
         for title, entries in (("Done", report.done), ("Planned (dry run)", report.planned),
+                               ("Skipped", report.skipped),
                                ("Errors", report.errors)):
             if entries:
                 lines += [f"### {title}", *(f"- {entry}" for entry in entries), ""]

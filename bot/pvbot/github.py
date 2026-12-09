@@ -5,24 +5,29 @@ import subprocess
 
 from .model import Comment, Issue, PullRequest, Repository, ReviewThread
 
+# GraphQL charges for every nested page: 30 pull requests with 50 threads each is 1,500
+# lookups, about 17 points of an hourly 5,000. ACTIVITY_QUERY costs one point for all
+# repositories and tells a sweep which few are worth the full query.
+ACTIVITY_FIELDS = "pullRequests(states:OPEN) { totalCount } issues(states:OPEN,filterBy:{since:$since}) { totalCount }"
+
 STATE_QUERY = """
-query($owner:String!,$repo:String!) {
+query($owner:String!,$repo:String!,$since:DateTime) {
  repository(owner:$owner,name:$repo) {
-  name isArchived defaultBranchRef { name }
-  pullRequests(first:50,states:OPEN,orderBy:{field:UPDATED_AT,direction:DESC}) { nodes {
+  name isArchived isPrivate defaultBranchRef { name }
+  pullRequests(first:30,states:OPEN,orderBy:{field:UPDATED_AT,direction:DESC}) { nodes {
    number title body url isDraft isCrossRepository createdAt updatedAt additions deletions
    author { login __typename } headRefName headRefOid baseRefName
    mergeable mergeStateStatus reviewDecision
-   labels(first:40) { nodes { name } }
-   reviewThreads(first:60) { nodes { isResolved isOutdated
+   labels(first:30) { totalCount nodes { name } }
+   reviewThreads(first:50) { totalCount nodes { isResolved isOutdated
     comments(first:1) { nodes { authorAssociation author { login __typename } } } } }
-   comments(last:40) { nodes { body author { login __typename } } }
+   comments(last:30) { nodes { body author { login __typename } } }
    commits(last:1) { nodes { commit { committedDate statusCheckRollup { state } } } }
   } }
-  issues(first:50,states:OPEN,orderBy:{field:UPDATED_AT,direction:DESC}) { nodes {
+  issues(first:20,states:OPEN,filterBy:{since:$since},orderBy:{field:UPDATED_AT,direction:DESC}) { nodes {
    number title body url createdAt updatedAt author { login __typename }
-   labels(first:40) { nodes { name } }
-   comments(last:20) { nodes { body author { login __typename } } }
+   labels(first:30) { totalCount nodes { name } }
+   comments(last:10) { nodes { body author { login __typename } } }
   } }
  }
 }
@@ -48,6 +53,12 @@ def _comments(node):
     return tuple(Comment(_login(c["author"]), c["body"]) for c in node["comments"]["nodes"])
 
 
+def _complete(node):
+    """False when a connection the bot's rules depend on holds more than the page read."""
+    return all(node[name]["totalCount"] == len(node[name]["nodes"])
+               for name in ("labels", "reviewThreads") if name in node)
+
+
 def _labels(node):
     return frozenset(label["name"] for label in node["labels"]["nodes"])
 
@@ -60,7 +71,7 @@ def parse_repository(data):
         return dict(repo=name, number=node["number"], title=node["title"], body=node["body"] or "",
                     url=node["url"], author=_login(node["author"]), labels=_labels(node),
                     created_at=_time(node["createdAt"]), updated_at=_time(node["updatedAt"]),
-                    comments=_comments(node))
+                    comments=_comments(node), complete=_complete(node))
 
     pulls = []
     for node in data["pullRequests"]["nodes"]:
@@ -83,11 +94,14 @@ def parse_repository(data):
 
 
 class GitHub:
-    def __init__(self, owner):
-        self.owner = owner
+    def __init__(self, owner, allow_private=False):
+        self.owner, self.allow_private = owner, allow_private
 
     def _gh(self, *args, stdin=None):
-        result = subprocess.run(["gh", *args], input=stdin, capture_output=True, text=True, timeout=120)
+        try:
+            result = subprocess.run(["gh", *args], input=stdin, capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            raise GitHubError(f"gh {args[0]} timed out") from None
         if result.returncode:
             raise GitHubError(result.stderr.strip() or f"gh {args[0]} failed")
         return result.stdout
@@ -102,20 +116,37 @@ class GitHub:
         output = self._gh(*args, stdin=stdin)
         return json.loads(output) if output.strip() else None
 
-    def repository(self, name):
-        """Open pull requests and issues of one repository, or None if it is archived."""
+    def active(self, names, since):
+        """The repositories among `names` with an open pull request or an issue updated since `since`."""
+        fields = " ".join(f'r{index}: repository(owner:$owner,name:"{name}") {{ {ACTIVITY_FIELDS} }}'
+                          for index, name in enumerate(names))
+        output = self._gh("api", "graphql", "-f", f"query=query($owner:String!,$since:DateTime!) {{ {fields} }}",
+                          "-f", "owner=" + self.owner, "-f", "since=" + since.isoformat())
+        data = json.loads(output)["data"]
+        # A repository that cannot be read stays in, so the full query reports why.
+        return [name for index, name in enumerate(names)
+                if not data[f"r{index}"] or data[f"r{index}"]["pullRequests"]["totalCount"]
+                or data[f"r{index}"]["issues"]["totalCount"]]
+
+    def repository(self, name, since=None):
+        """Open pull requests, and open issues updated since `since`, of one repository; None if archived."""
+        args = ["-f", "since=" + since.isoformat()] if since else []
         output = self._gh("api", "graphql", "-f", "query=" + STATE_QUERY,
-                          "-f", "owner=" + self.owner, "-f", "repo=" + name)
+                          "-f", "owner=" + self.owner, "-f", "repo=" + name, *args)
         data = json.loads(output)["data"]["repository"]
         if data is None:
             raise GitHubError(f"{self.owner}/{name} not found or not visible to this token")
+        if data["isPrivate"] and not self.allow_private:
+            # Job summaries of the public toolkit repository, and chat channels, are read by
+            # people who may not see a private repository.
+            raise GitHubError(f"{name} is private; set [bot] allow_private to include it")
         return None if data["isArchived"] else parse_repository(data)
 
-    def failed_runs(self, repo, head_sha):
-        """Completed, unsuccessful workflow runs of a commit, each with its jobs."""
-        runs = self.rest("GET", f"{repo}/actions/runs?head_sha={head_sha}&status=completed&per_page=50")
+    def failed_runs(self, repo, head_sha, branch):
+        """Completed, unsuccessful workflow runs of a branch's commit, each with its jobs."""
+        runs = self.rest("GET", f"{repo}/actions/runs?head_sha={head_sha}&status=completed&per_page=100")
         failed = [run for run in runs["workflow_runs"]
-                  if run["conclusion"] in ("failure", "cancelled", "timed_out", "startup_failure")]
+                  if run["head_branch"] == branch and run["conclusion"] in ("failure", "cancelled", "timed_out", "startup_failure")]
         for run in failed:
             run["jobs"] = self.rest("GET", f"{repo}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
         return failed

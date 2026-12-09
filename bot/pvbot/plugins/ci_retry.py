@@ -25,8 +25,10 @@ class CIRetry(Plugin):
         if pr.from_fork or pr.checks not in ("FAILURE", "ERROR") or ctx.held(pr):
             return
         conclusions = FAILED + (("cancelled",) if ctx.options["retry_cancelled"] else ())
-        for run in ctx.gh.failed_runs(pr.repo, pr.head_sha):
+        for run in ctx.gh.failed_runs(pr.repo, pr.head_sha, pr.head_ref):
             if run["run_attempt"] >= ctx.options["max_attempts"]:
+                continue
+            if run["conclusion"] == "cancelled" and not ctx.options["retry_cancelled"]:
                 continue
             bad = [job for job in run["jobs"] if job["conclusion"] in conclusions]
             if run["conclusion"] == "startup_failure" or (bad and all(never_started(job) for job in bad)):

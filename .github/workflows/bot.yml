@@ -32,10 +32,6 @@ on:
         required: true
       number:
         type: string
-      toolkit_ref:
-        description: Ref of Provenance-Emu/.github to run the bot from
-        type: string
-        default: main
     secrets:
       PV_BOT_PRIVATE_KEY:
         required: true
@@ -66,7 +62,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
           repository: Provenance-Emu/.github
-          ref: ${{ inputs.toolkit_ref || (github.repository == 'Provenance-Emu/.github' && github.sha) || 'main' }}
+          # Callers always get main: the code that holds the bot's token is never theirs to pick.
+          ref: ${{ (github.repository == 'Provenance-Emu/.github' && github.sha) || 'main' }}
           sparse-checkout: bot
           persist-credentials: false
       - name: Run the plugins

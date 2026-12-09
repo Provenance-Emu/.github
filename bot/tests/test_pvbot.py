@@ -15,8 +15,8 @@ BOT = "provenance-emu-bot[bot]"
 
 def pull(**changes):
     values = dict(repo="SkinKit", number=7, title="build(deps): PVSystems 1.0.4", body="", url="https://example.test/7",
-                  author=BOT, labels=frozenset(), created_at=NOW - timedelta(hours=2), updated_at=NOW,
-                  head_ref="deps/shared-packages", head_sha="a" * 40, base_ref="main", mergeable="MERGEABLE",
+                  author=BOT, labels=frozenset(), created_at=NOW - timedelta(hours=2),
+                  updated_at=NOW - timedelta(hours=1), head_ref="deps/shared-packages", head_sha="a" * 40, base_ref="main", mergeable="MERGEABLE",
                   merge_state="CLEAN", checks="SUCCESS", head_committed_at=NOW - timedelta(hours=1))
     values.update(changes)
     return model.PullRequest(**values)
@@ -34,10 +34,13 @@ class FakeGitHub:
         self.repositories = {repo.name: repo for repo in repositories}
         self.runs, self.fail_on, self.calls = list(runs), fail_on, []
 
-    def repository(self, name):
+    def active(self, names, since):
+        return names
+
+    def repository(self, name, since=None):
         return self.repositories[name]
 
-    def failed_runs(self, repo, head_sha):
+    def failed_runs(self, repo, head_sha, branch):
         return self.runs
 
     def rest(self, method, path, body=None):
@@ -79,12 +82,33 @@ class AutoMergeTests(unittest.TestCase):
             "hold label": pull(labels=frozenset({"Do NOT MERGE"})),
             "agent pushed fixes": pull(labels=frozenset({"agent-fixed"})),
             "commit too new for reviewers": pull(head_committed_at=NOW - timedelta(minutes=3)),
+            "old commit that only just became the head": pull(updated_at=NOW - timedelta(minutes=3)),
+            "more labels than one page holds": pull(complete=False),
         }.items():
             with self.subTest(name):
                 self.assertEqual(self.merges(pr), [])
 
     def test_the_opt_in_label_makes_a_persons_pull_request_managed(self):
         self.assertEqual(len(self.merges(pull(author="JoeMatt", head_ref="feature/x", labels=frozenset({"automerge"})))), 1)
+
+    def test_a_hold_added_while_the_sweep_was_planning_stops_the_merge(self):
+        class Moving(FakeGitHub):
+            reads = 0
+
+            def repository(self, name, since=None):
+                self.reads += 1
+                pr = pull() if self.reads == 1 else pull(labels=frozenset({"hold"}))
+                return model.Repository(name, "main", (pr,))
+        gh = Moving()
+        report = Engine(load_config(), gh, dry_run=False, only=["automerge"], now=NOW).run(["SkinKit"])
+        self.assertEqual((gh.calls, report.errors, len(report.skipped)), ([], [], 1))
+
+    def test_the_bots_own_login_is_managed_whatever_the_app_is_called(self):
+        config = load_config()
+        config["bot"]["login"] = "renamed-bot[bot]"
+        gh = FakeGitHub(model.Repository("SkinKit", "main", (pull(author="renamed-bot[bot]", head_ref="bot/sync"),)))
+        Engine(config, gh, dry_run=False, only=["automerge"], now=NOW).run(["SkinKit"])
+        self.assertEqual(len(gh.calls), 1)
 
     def test_dry_run_changes_nothing_and_does_not_claim_a_merge(self):
         report, gh = run(pull(), only=["automerge"], dry_run=True)
@@ -120,12 +144,14 @@ class AgentFixTests(unittest.TestCase):
     def test_only_trusted_reviewers_start_a_fix(self):
         stranger = model.ReviewThread("stranger", "NONE", False, False)
         self.assertEqual(run(pull(threads=(stranger,)), only=["agent_fix"])[1].calls, [])
+        outside = model.ReviewThread("contractor", "COLLABORATOR", False, False)
+        self.assertEqual(run(pull(threads=(outside,)), only=["agent_fix"])[1].calls, [])
         member = model.ReviewThread("JoeMatt", "MEMBER", False, False)
-        self.assertEqual(len(run(pull(threads=(member,)), only=["agent_fix"])[1].calls), 3)
+        self.assertEqual(len(run(pull(threads=(member,)), only=["agent_fix"])[1].calls), 2)
 
     def test_markers_from_other_accounts_do_not_count(self):
         forged = model.Comment("stranger", model.marker("agent-fix", sha="a" * 40))
-        self.assertEqual(len(run(pull(checks="FAILURE", comments=(forged,)), only=["agent_fix"])[1].calls), 3)
+        self.assertEqual(len(run(pull(checks="FAILURE", comments=(forged,)), only=["agent_fix"])[1].calls), 2)
 
     def test_waits_while_checks_run_or_a_rerun_was_just_asked_for(self):
         self.assertEqual(run(pull(checks="PENDING"), only=["agent_fix"])[1].calls, [])
@@ -150,6 +176,7 @@ class CIRetryTests(unittest.TestCase):
         ran = [{"conclusion": "failure", "runner_id": 9, "steps": [{"conclusion": "success"}, {"conclusion": "failure"}]}]
         self.assertEqual(self.reruns(jobs=ran), [])
         self.assertEqual(self.reruns(conclusion="cancelled", jobs=[{"conclusion": "cancelled", "runner_id": 0, "steps": []}]), [])
+        self.assertEqual(self.reruns(conclusion="cancelled"), [])   # a job failed without a runner, then the run was cancelled
 
 
 class OtherPluginTests(unittest.TestCase):
@@ -157,6 +184,16 @@ class OtherPluginTests(unittest.TestCase):
         self.assertEqual(run(pull(merge_state="BEHIND"), only=["update_branch"])[1].calls,
                          [("PUT", "SkinKit/pulls/7/update-branch", {"expected_head_sha": "a" * 40})])
         self.assertEqual(run(pull(merge_state="BEHIND", checks="FAILURE"), only=["update_branch"])[1].calls, [])
+        waiting = pull(merge_state="BEHIND", labels=frozenset({"agent-fixed"}))
+        self.assertEqual(run(waiting, only=["update_branch"])[1].calls, [])
+
+    def test_discord_splits_a_long_digest_between_lines_and_drops_nothing(self):
+        from pvbot.sinks.discord import MAX_MESSAGE, chunks
+        lines = [f"- [SkinKit#{n}](https://example.test/{n}) checks fail: {'x' * 80}" for n in range(60)]
+        parts = list(chunks(model.Notify("", "\n".join(lines), "attention")))
+        self.assertGreater(len(parts), 1)
+        self.assertTrue(all(len(part) <= MAX_MESSAGE for part in parts))
+        self.assertEqual("\n".join(parts).splitlines(), lines)
 
     def test_labels_a_new_issue_by_rule_and_leaves_labelled_or_old_ones(self):
         calls = run(issue(), only=["labels"], repo="Provenance")[1].calls
@@ -172,13 +209,13 @@ class OtherPluginTests(unittest.TestCase):
 
     def test_a_plugin_that_raises_is_reported_and_the_others_still_run(self):
         class BrokenGitHub(FakeGitHub):
-            def failed_runs(self, repo, head_sha):
+            def failed_runs(self, repo, head_sha, branch):
                 raise RuntimeError("boom")
         pr = pull(checks="FAILURE")
         gh = BrokenGitHub(model.Repository("SkinKit", "main", (pr,)))
         report = Engine(load_config(), gh, dry_run=False, only=["ci_retry", "agent_fix"], now=NOW).run(["SkinKit"])
         self.assertEqual(len(report.errors), 1)
-        self.assertEqual(len(gh.calls), 3)
+        self.assertEqual(len(gh.calls), 2)
 
     def test_unknown_plugin_names_are_refused(self):
         with self.assertRaises(ValueError):
@@ -192,10 +229,10 @@ class ParseTests(unittest.TestCase):
             "createdAt": "2026-12-08T10:00:00Z", "updatedAt": "2026-12-08T10:00:00Z", "additions": 1, "deletions": 0,
             "author": {"login": "provenance-emu-bot", "__typename": "Bot"}, "headRefName": "deps/x", "headRefOid": "f" * 40,
             "baseRefName": "main", "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "reviewDecision": None,
-            "labels": {"nodes": []}, "reviewThreads": {"nodes": []}, "comments": {"nodes": []},
+            "labels": {"totalCount": 1, "nodes": []}, "reviewThreads": {"totalCount": 0, "nodes": []}, "comments": {"nodes": []},
             "commits": {"nodes": [{"commit": {"committedDate": "2026-12-08T10:00:00Z", "statusCheckRollup": None}}]}}]}}
         pr = parse_repository(data).pull_requests[0]
-        self.assertEqual((pr.author, pr.checks, pr.review_decision), (BOT, "", ""))
+        self.assertEqual((pr.author, pr.checks, pr.review_decision, pr.complete), (BOT, "", "", False))
 
 
 if __name__ == "__main__":

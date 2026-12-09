@@ -28,12 +28,13 @@ python3 -m pvbot plugins
 
 ## Plugins
 
-Each run reads the open issues and pull requests of a repository once and shows them to
-every plugin, in the order `config.toml` lists them.
+A sweep first asks, in one cheap query, which repositories have an open pull request or
+a recently updated issue. It reads only those in full (up to 30 pull requests and 20
+issues each) and shows them to every plugin, in the order `config.toml` lists them.
 
 | Plugin | What it does |
 |---|---|
-| `labels` | Labels new, unlabeled issues and pull requests by regular-expression rules. |
+| `labels` | Labels new issues and pull requests that have no label yet, by regular-expression rules. |
 | `ci_retry` | Re-runs failed jobs once when they never got a runner or the workflow failed to start. |
 | `update_branch` | Merges the base branch into a managed pull request when being behind is the last blocker. |
 | `agent_fix` | Starts [`bot-agent-fix.yml`](../.github/workflows/bot-agent-fix.yml) (Claude) on a managed pull request with failing checks or open review threads: once per commit, twice per pull request, then it asks for a person. |
@@ -49,9 +50,15 @@ Safety rules built in:
 
 - Branch protection still applies to the bot. A pull request that needs an approval waits.
 - A pull request an agent pushed to gets the `agent-fixed` label and is **not** merged
-  automatically (`merge_agent_fixed`), so a person reads what the agent did.
-- Only review threads started by organization members or the review bots start an agent,
-  and the agent's token cannot change workflow files.
+  or updated automatically (`merge_agent_fixed`), so a person reads what the agent did.
+- Only review threads started by organization members or the review bots start an agent.
+- The agent works with a read-only token. A separate step checks its commits and pushes
+  them, without force, with a token that cannot change workflow files.
+- Just before a merge the pull request is read again and the plugin asked again.
+- A pull request with more labels or review threads than one page holds is left alone,
+  and private repositories are refused unless `allow_private` is set: job summaries here
+  are public.
+- Repositories that call `bot.yml` always run the bot from `main`.
 - A run carries out at most 80 actions.
 
 ## Adding a plugin

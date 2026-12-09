@@ -8,7 +8,7 @@ class Digest(Plugin):
     """Lists pull requests that wait on a person: failing, conflicting or unapproved."""
     name = "digest"
     manual = True
-    DEFAULTS = {"max_lines": 25}
+    DEFAULTS = {"max_lines": 25, "agent_fixed_label": "agent-fixed"}
 
     def organization(self, repos, ctx):
         lines = []
@@ -22,6 +22,10 @@ class Digest(Plugin):
                     state = "conflicts"
                 elif pr.checks == "SUCCESS" and pr.review_decision == "REVIEW_REQUIRED":
                     state = "green, needs approval"
+                elif pr.checks == "SUCCESS" and pr.review_decision == "CHANGES_REQUESTED":
+                    state = "green, changes requested"
+                elif pr.checks == "SUCCESS" and ctx.options["agent_fixed_label"] in pr.labels:
+                    state = "green, an agent fixed it: read and merge"
                 elif pr.checks == "SUCCESS" and pr.open_threads():
                     state = f"green, {len(pr.open_threads())} open review threads"
                 else:

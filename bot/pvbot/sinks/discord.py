@@ -12,6 +12,20 @@ from . import Sink, register
 MAX_MESSAGE = 1900   # Discord rejects content over 2000 characters
 
 
+def chunks(note):
+    """The note as messages Discord accepts, split between lines."""
+    text = note.text if not note.url else f"{note.text}\n<{note.url}>"
+    part = ""
+    for line in text.splitlines():
+        line = line[:MAX_MESSAGE]
+        if part and len(part) + len(line) + 1 > MAX_MESSAGE:
+            yield part
+            part = ""
+        part = f"{part}\n{line}" if part else line
+    if part:
+        yield part
+
+
 @register
 class DiscordSink(Sink):
     name = "discord"
@@ -22,9 +36,8 @@ class DiscordSink(Sink):
         wanted = [note for note in notifications if note.level in levels]
         if not webhook or not wanted:
             return
-        for note in wanted:
-            text = note.text if not note.url else f"{note.text}\n<{note.url}>"
-            body = json.dumps({"content": text[:MAX_MESSAGE], "allowed_mentions": {"parse": []}})
+        for text in (part for note in wanted for part in chunks(note)):
+            body = json.dumps({"content": text, "allowed_mentions": {"parse": []}})
             request = urllib.request.Request(webhook, data=body.encode(), method="POST",
                                              headers={"Content-Type": "application/json",
                                                       "User-Agent": "provenance-bot"})

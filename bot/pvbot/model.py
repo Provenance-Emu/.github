@@ -37,6 +37,7 @@ class Issue:
     created_at: datetime
     updated_at: datetime
     comments: tuple = ()
+    complete: bool = True   # False when labels or review threads did not fit in one page
 
     kind = "issue"
 
@@ -168,6 +169,7 @@ class Notify(Action):
 @dataclass
 class Report:
     done: list = field(default_factory=list)
+    skipped: list = field(default_factory=list)
     planned: list = field(default_factory=list)
     errors: list = field(default_factory=list)
     notifications: list = field(default_factory=list)

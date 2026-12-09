@@ -28,7 +28,7 @@ class AutoMerge(Plugin):
             return
         if pr.review_decision == "CHANGES_REQUESTED" or pr.open_threads():
             return
-        if ctx.minutes_since(pr.head_committed_at) < options["settle_minutes"]:
+        if not ctx.settled(pr, options["settle_minutes"]):
             return   # give review bots time to comment on the newest commit
         yield Merge(pr.repo, pr.number, pr.head_sha, options["method"])
         yield Notify(pr.repo, f"Merged {pr.repo}#{pr.number}: {pr.title}", "info", pr.url)

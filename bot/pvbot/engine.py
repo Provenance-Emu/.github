@@ -1,6 +1,6 @@
 """Runs plugins over repository state and carries out the actions they return."""
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatch
 import os
 from pathlib import Path
@@ -9,6 +9,16 @@ from urllib.parse import quote
 
 from . import model, plugins, sinks
 from .github import GitHubError
+
+@dataclass
+class Batch:
+    """One plugin's actions for one subject, carried out in order."""
+    plugin: object
+    hook: str
+    repo: str
+    number: int
+    actions: list
+
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config.toml"
 MAX_ACTIONS = 80   # one run never changes more than this; a larger plan is a bug or a flood
@@ -43,7 +53,8 @@ class Context:
         return self.config["bot"].get("toolkit_repository", ".github")
 
     def held(self, item):
-        return bool(item.labels & set(self.config["bot"].get("hold_labels", [])))
+        """True when the item must be left alone: a hold label, or labels that could not be read in full."""
+        return not item.complete or bool(item.labels & set(self.config["bot"].get("hold_labels", [])))
 
     def managed(self, pr):
         """True for a pull request the bot may update, fix and merge by itself.
@@ -52,12 +63,21 @@ class Context:
         automation account on an automation branch or given the opt-in label.
         """
         rules = self.config["bot"].get("managed", {})
-        if pr.from_fork or pr.draft:
+        if pr.from_fork or pr.draft or not pr.complete:
             return False
         if rules.get("label") and rules["label"] in pr.labels:
             return True
-        return (pr.author in rules.get("authors", [])
+        return (pr.author in [self.bot_login, *rules.get("authors", [])]
                 and any(fnmatch(pr.head_ref, pattern) for pattern in rules.get("branches", [])))
+
+    def settled(self, pr, minutes):
+        """True once the pull request has been quiet long enough for reviewers to see its head.
+
+        Counts from the later of the head commit's date and the last change to the pull
+        request, because an old commit can become the head only now.
+        """
+        moments = [moment for moment in (pr.head_committed_at, pr.updated_at) if moment]
+        return not moments or self.minutes_since(max(moments)) >= minutes
 
     def minutes_since(self, moment):
         return (self.now - moment).total_seconds() / 60 if moment else float("inf")
@@ -92,23 +112,34 @@ class Engine:
         """One plugin's actions for one subject. A failing plugin is reported, not fatal."""
         context = self.context(plugin, repo, earlier)
         if not context.options.get("enabled", True):
-            return []
+            return Batch(plugin, hook, "", None, [])
         try:
             actions = list(getattr(plugin, hook)(subject, context) or ())
         except Exception as error:   # a plugin bug must not stop the other plugins
             self.report.errors.append(f"{plugin.name} on {where}: {type(error).__name__}: {error}")
-            return []
+            return Batch(plugin, hook, "", None, [])
         earlier.extend(actions)
-        return actions
+        return Batch(plugin, hook, repo.name if repo else "", getattr(subject, "number", None), actions)
 
     def plan(self, names, number=None):
         """Batches of actions: one list per plugin and subject, in execution order."""
         batches, repositories = [], []
+        # Issues only matter while they are new; pull requests are always read.
+        since = self.now - timedelta(hours=self.config["bot"].get("issue_window_hours", 96))
+        if len(names) > 1:
+            try:
+                names = self.gh.active(names, since)
+            except GitHubError as error:
+                self.report.errors.append(f"activity check: {error}")
+                return []
         for name in names:
             try:
-                repo = self.gh.repository(name)
+                repo = self.gh.repository(name, since)
             except GitHubError as error:
                 self.report.errors.append(f"{name}: {error}")
+                if "rate limit" in str(error).lower():
+                    self.report.errors.append("stopped reading repositories: GitHub is rate limiting the bot")
+                    break   # asking again for every other repository only makes the wait longer
                 continue
             if repo is None:
                 continue
@@ -127,7 +158,7 @@ class Engine:
             earlier = []
             for plugin in self.plugins:
                 batches.append(self._collect(plugin, "organization", repositories, "organization", None, earlier))
-        return [batch for batch in batches if batch]
+        return [batch for batch in batches if batch.actions]
 
     def apply(self, action):
         gh, repo = self.gh, action.repo
@@ -152,11 +183,33 @@ class Engine:
             case _:
                 raise TypeError(f"no executor for {type(action).__name__}")
 
+    def still_wanted(self, batch):
+        """Before a merge, read the pull request again and ask the plugin again.
+
+        Planning a sweep takes a while; a hold label or a review may have arrived since.
+        """
+        merges = [action for action in batch.actions if isinstance(action, model.Merge)]
+        if not merges:
+            return True
+        try:
+            repo = self.gh.repository(batch.repo)
+            fresh = next((pr for pr in repo.pull_requests if pr.number == batch.number), None) if repo else None
+            again = list(getattr(batch.plugin, batch.hook)(fresh, self.context(batch.plugin, repo))) if fresh else []
+        except Exception as error:   # unreadable state is a reason not to merge
+            self.report.errors.append(f"recheck of {batch.repo}#{batch.number}: {type(error).__name__}: {error}")
+            return False
+        if all(merge in again for merge in merges):
+            return True
+        self.report.skipped.append(f"{batch.repo}#{batch.number}: changed since it was planned; not merged")
+        return False
+
     def execute(self, batches):
         budget = MAX_ACTIONS
         for batch in batches:
-            reports_on_actions = any(not isinstance(action, model.Notify) for action in batch)
-            for action in batch:
+            reports_on_actions = any(not isinstance(action, model.Notify) for action in batch.actions)
+            if not self.dry_run and not self.still_wanted(batch):
+                continue
+            for action in batch.actions:
                 if isinstance(action, model.Notify):
                     # In a dry run, "Merged ..." after a merge that did not happen would be false.
                     if not (self.dry_run and reports_on_actions):

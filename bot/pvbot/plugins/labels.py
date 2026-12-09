@@ -13,8 +13,8 @@ class Labels(Plugin):
     """Adds labels to new, unlabeled issues and pull requests that match a rule.
 
     A rule is `{ label, pattern, fields = ["title", "body"], on = ["issue"] }`; `pattern`
-    is a regular expression. Only an item with no labels yet is touched, so a label a
-    person removes stays removed.
+    is a regular expression. Only a new item with no labels at all is touched. Removing
+    every label from one inside `max_age_hours` lets the rules apply again.
     """
     name = "labels"
     DEFAULTS = {"rules": [], "max_age_hours": 72, "fallback": {}}
