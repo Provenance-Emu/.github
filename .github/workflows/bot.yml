@@ -1,0 +1,96 @@
+name: Provenance Bot
+
+# Runs the bot's plugins (bot/pvbot) over the organization's repositories as the
+# Provenance Bot GitHub App. Every 15 minutes it looks at everything; a repository
+# that wants a faster answer calls this workflow from its own events
+# (bot/templates/provenance-bot.yml). How it works: bot/README.md
+#
+# It only lists what it would do until the organization variable PV_BOT_MODE is "live".
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+    - cron: '30 14 * * *'   # the daily digest
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Repository name; empty for all
+        type: string
+      number:
+        description: Only this issue or pull request (needs a repository)
+        type: string
+      only:
+        description: Comma-separated plugin names; empty for all automatic ones
+        type: string
+      live:
+        description: Carry out the actions instead of listing them
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      repository:
+        type: string
+        required: true
+      number:
+        type: string
+      toolkit_ref:
+        description: Ref of Provenance-Emu/.github to run the bot from
+        type: string
+        default: main
+    secrets:
+      PV_BOT_PRIVATE_KEY:
+        required: true
+      PV_BOT_DISCORD_WEBHOOK:
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: pvbot-${{ inputs.repository || 'all' }}-${{ inputs.number || github.event.schedule || 'sweep' }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.repository_owner == 'Provenance-Emu'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Get a token as Provenance Bot
+        id: token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.PV_BOT_APP_ID }}
+          private-key: ${{ secrets.PV_BOT_PRIVATE_KEY }}
+          owner: Provenance-Emu
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          repository: Provenance-Emu/.github
+          ref: ${{ inputs.toolkit_ref || (github.repository == 'Provenance-Emu/.github' && github.sha) || 'main' }}
+          sparse-checkout: bot
+          persist-credentials: false
+      - name: Run the plugins
+        working-directory: bot
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          PVBOT_LOGIN: ${{ steps.token.outputs.app-slug }}[bot]
+          PV_BOT_DISCORD_WEBHOOK: ${{ secrets.PV_BOT_DISCORD_WEBHOOK }}
+          MODE: ${{ vars.PV_BOT_MODE }}
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          REPOSITORY: ${{ inputs.repository }}
+          NUMBER: ${{ inputs.number }}
+          ONLY: ${{ inputs.only }}
+          LIVE: ${{ inputs.live }}
+        run: |
+          args=()
+          [[ -z "$REPOSITORY" ]] || args+=(--repo "$REPOSITORY")
+          [[ -z "$NUMBER" ]] || args+=(--number "$NUMBER")
+          [[ -z "$ONLY" ]] || args+=(--only "$ONLY")
+          [[ "$SCHEDULE" != '30 14 * * *' ]] || args+=(--only digest)
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            [[ "$LIVE" != true ]] || args+=(--live)
+          elif [[ "$MODE" == live ]]; then
+            args+=(--live)
+          fi
+          python3 -m pvbot run "${args[@]}"
