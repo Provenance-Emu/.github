@@ -15,6 +15,7 @@ stdlib only. Needs a token that can read the org's public repos (the workflow's 
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import os
 import re
@@ -259,7 +260,9 @@ def esc(text: str) -> str:
 
 
 def md_link(label: str, url: str) -> str:
-    return f"[{esc(label)}](<{url.replace('>', '%3E').replace(' ', '%20')}>)"
+    # No <...> destination: Jekyll's kramdown (GitHub Pages) shows those as raw text.
+    safe = url.replace(" ", "%20").replace("(", "%28").replace(")", "%29").replace("<", "%3C").replace(">", "%3E")
+    return f"[{esc(label)}]({safe})"
 
 
 def link(repo: Repo | None, name: str | None) -> str:
@@ -287,110 +290,314 @@ def ci_cell(repo: Repo) -> str:
     return f"{icon} {md_link(label, run['html_url'])}"
 
 
-def core_status(core: Core, repo: Repo | None) -> tuple[str, list[str]]:
-    """What the app does with this core, and anything that needs a person."""
-    todo = []
+@dataclass
+class Todo:
+    kind: str           # a key of KINDS
+    subject: str        # core dir or repo name
+    text: str
+    url: str | None = None
+
+
+# Needs-attention groups, most urgent first: (heading, tone).
+KINDS = {
+    "broken": ("Pinned prebuilt can't be used", "bad"),
+    "ci": ("Latest CI run failed or needs action", "bad"),
+    "unverified": ("Pinned repo couldn't be read", "warn"),
+    "stale": ("Pin behind the latest release", "warn"),
+    "wire": ("Release published but app compiles from source", "info"),
+    "unreleased": ("Commits not in a release", "warn"),
+    "norelease": ("No release yet", "muted"),
+    "rename": ("Not named Core-<Name> yet", "muted"),
+}
+FAILED = ("failure", "timed_out", "startup_failure", "action_required")
+
+
+def core_status(core: Core, repo: Repo | None) -> tuple[str, str, list[Todo]]:
+    """(tone, label) for how the app gets this core, and anything that needs a person."""
+    def todo(kind, text, url=None):
+        return [Todo(kind, core.dir, text, url)]
     latest = repo.latest["tag_name"] if repo and repo.latest else None
+    rel_url = f"{repo.url}/releases" if repo else None
     if core.mode == "prebuilt":
         if not repo:
-            todo.append(f"{core.dir}: pins {core.repo} {core.pinned}, but that repo couldn't be read")
-            return f"⚠️ prebuilt {core.pinned} unverified", todo
+            return "warn", f"prebuilt {core.pinned} · unverified", todo(
+                "unverified", f"pins {core.repo} {core.pinned}, but that repo couldn't be read")
         release = repo.release(core.pinned)
         if not release:
-            todo.append(f"{core.dir}: pins {core.repo} {core.pinned}, which has no release (builds fall back to source)")
-            return f"⚠️ prebuilt {core.pinned} missing → source", todo
+            return "bad", f"prebuilt {core.pinned} missing → source", todo(
+                "broken", f"pins {core.repo} {core.pinned}, which has no release; builds fall back to source", rel_url)
         if not has_binary(release):
-            todo.append(f"{core.dir}: {core.repo} {core.pinned} has no XCFramework zip attached")
-            return f"⚠️ prebuilt {core.pinned} has no binary", todo
+            return "bad", f"prebuilt {core.pinned} · no binary", todo(
+                "broken", f"{core.repo} {core.pinned} has no XCFramework zip attached", release["html_url"])
         if not core.submodule_sha:
-            todo.append(f"{core.dir}: engine submodule named by the manifest isn't a submodule on develop; "
-                        f"can't check {core.pinned} against it")
-            return f"⚠️ prebuilt {core.pinned}, submodule not found", todo
+            return "bad", f"prebuilt {core.pinned} · submodule not found", todo(
+                "broken", f"the engine submodule the manifest names isn't a submodule on develop")
         if core.submodule_sha != core.revision:
-            todo.append(f"{core.dir}: engine submodule at {core.submodule_sha[:7]} but {core.pinned} was built "
-                        f"from {core.revision[:7]} (builds fall back to source); release and repin")
-            return f"⚠️ prebuilt {core.pinned}, submodule moved → source", todo
-        text = f"📦 prebuilt {core.pinned}"
+            return "bad", f"prebuilt {core.pinned} · submodule moved → source", todo(
+                "broken", f"engine submodule is at {core.submodule_sha[:7]}, {core.pinned} was built from "
+                          f"{core.revision[:7]}; builds fall back to source. Release and repin.")
         if latest and semver(latest) and semver(latest) > semver(core.pinned):
-            text += f" (latest {latest})"
-            todo.append(f"{core.dir}: pins {core.pinned}, {repo.name} has {latest}")
-        return text, todo
+            return "warn", f"prebuilt {core.pinned} (latest {latest})", todo(
+                "stale", f"pins {core.pinned}; {repo.name} has {latest}", repo.latest["html_url"])
+        return "good", f"prebuilt {core.pinned}", []
     if core.mode == "submodule":
-        return f"🔗 submodule @ {core.submodule_sha[:7]}", todo
+        return "muted", f"submodule @ {core.submodule_sha[:7]}", []
     if core.mode == "archive":
-        return f"🗄️ {core.note}", todo
+        return "muted", core.note, []
     if latest and has_binary(repo.latest):
-        todo.append(f"{core.dir}: compiles from source though {repo.name} has {latest}; wire the prebuilt")
-        return f"🛠️ source (release {latest} not wired)", todo
-    return "🛠️ source", todo
+        return "info", f"source · {latest} available", todo(
+            "wire", f"{repo.name} {latest} is out; wire the prebuilt", repo.latest["html_url"])
+    return "muted", "source", []
 
 
-def render(cores: list[Core], repos: dict[str, Repo], ref_sha: str) -> str:
-    todo: list[str] = []
-    used = {c.repo for c in cores if c.repo}
-    rows = []
+def repo_todos(repo: Repo) -> list[Todo]:
+    out = []
+    if repo.unreleased and repo.latest:
+        out.append(Todo("unreleased", repo.name,
+                        f"{repo.unreleased} commit(s) on {repo.branch} since {repo.latest['tag_name']}",
+                        compare_url(repo)))
+    elif repo.latest is None and not repo.archived:
+        out.append(Todo("norelease", repo.name, "no release yet", f"{repo.url}/releases"))
+    if repo.ci and repo.ci["conclusion"] in FAILED:
+        state = "failed" if repo.ci["conclusion"] == "failure" else repo.ci["conclusion"].replace("_", " ")
+        out.append(Todo("ci", repo.name, f"{repo.ci['name']} {state} on {repo.branch}", repo.ci["html_url"]))
+    if not repo.renamed and not repo.archived:
+        out.append(Todo("rename", repo.name, "rename the repo in its settings", f"{repo.url}/settings"))
+    return out
+
+
+def compare_url(repo: Repo) -> str:
+    return (f"{repo.url}/compare/{urllib.parse.quote(repo.latest['tag_name'], safe='')}..."
+            f"{urllib.parse.quote(repo.branch, safe='')}")
+
+
+@dataclass
+class Model:
+    ref_sha: str
+    cores: list[tuple[Core, Repo | None, str, str]]   # core, repo, tone, label
+    repos: list[Repo]
+    used: set[str]
+    todos: list[Todo]
+
+
+def build(cores: list[Core], repos: dict[str, Repo], ref_sha: str) -> Model:
+    rows, todos = [], []
     for core in sorted(cores, key=lambda c: c.dir.lower()):
         repo = repos.get(core.repo or "")
-        status, items = core_status(core, repo)
-        todo += [esc(item) for item in items]
-        rows.append(f"| {esc(core.dir)} | {esc(status)} | {link(repo, core.repo)} | {release_cell(repo)} |")
+        tone, label, items = core_status(core, repo)
+        rows.append((core, repo, tone, label))
+        todos += items
+    ordered = sorted(repos.values(), key=lambda r: (not r.renamed, r.name.lower()))
+    for repo in ordered:
+        todos += repo_todos(repo)
+    rank = list(KINDS)
+    todos.sort(key=lambda t: (rank.index(t.kind), t.subject.lower()))
+    return Model(ref_sha, rows, ordered, {c.repo for c in cores if c.repo}, todos)
 
-    repo_rows = []
-    for repo in sorted(repos.values(), key=lambda r: (not r.renamed, r.name.lower())):
-        unreleased = "—" if repo.unreleased is None else str(repo.unreleased)
-        if repo.unreleased and repo.latest:
-            compare = (f"{repo.url}/compare/{urllib.parse.quote(repo.latest['tag_name'], safe='')}..."
-                       f"{urllib.parse.quote(repo.branch, safe='')}")
-            unreleased = md_link(str(repo.unreleased), compare)
-            todo.append(f"{repo.name}: {repo.unreleased} commit(s) on {esc(repo.branch)} since {esc(repo.latest['tag_name'])}")
-        elif repo.latest is None and not repo.archived:
-            todo.append(f"{repo.name}: no release yet")
-        if repo.ci and repo.ci["conclusion"] in ("failure", "timed_out", "startup_failure", "action_required"):
-            todo.append(f"{repo.name}: latest {esc(repo.branch)} run {'failed' if repo.ci['conclusion'] == 'failure' else repo.ci['conclusion'].replace('_', ' ')} ({md_link(repo.ci['name'], repo.ci['html_url'])})")
-        if not repo.renamed and not repo.archived:
-            todo.append(f"{repo.name}: not named Core-<Name> yet")
-        in_app = "yes" if repo.name in used else "no"
-        flags = " (archived)" if repo.archived else ""
-        repo_rows.append(f"| [{repo.name}]({repo.url}){flags} | {in_app} | {release_cell(repo)} | "
-                         f"{len(repo.releases)} | {unreleased} | {repo.last_commit or '—'} | {ci_cell(repo)} |")
 
+PAGES_URL = "https://provenance-emu.com/.github/docs/cores.html"
+ICON = {"good": "🟢", "warn": "🟠", "bad": "🔴", "info": "🔵", "muted": "⚪"}
+
+
+def ci_state(run: dict | None) -> tuple[str, str]:
+    if not run:
+        return "muted", "—"
+    state = run["conclusion"] or run["status"]
+    tone = "good" if state == "success" else "bad" if state in FAILED else "muted" \
+        if state in ("cancelled", "skipped") else "warn"
+    return tone, state.replace("_", " ")
+
+
+def render_md(m: Model) -> str:
     out = [
         "# Core status",
         "",
         "<!-- Generated by scripts/core/core-dashboard.py (workflow core-dashboard.yml). Do not edit. -->",
         "",
-        f"How [Provenance `develop`](https://github.com/{ORG}/Provenance/tree/{ref_sha}) "
-        f"(`{ref_sha[:7]}`) gets each core, and the state of every engine repo. "
-        "📦 links a Core-* release through SwiftPM, 🛠️ compiles the engine in-repo, "
-        "🔗 is a whole-core submodule, ⚠️ pins a prebuilt that builds can't use.",
+        f"How [Provenance `develop`](https://github.com/{ORG}/Provenance/tree/{m.ref_sha}) "
+        f"(`{m.ref_sha[:7]}`) gets each core, and the state of every engine repo. "
+        f"Styled version: [provenance-emu.com/.github/docs/cores.html]({PAGES_URL}).",
         "",
-        *(["> ⚠️ The org's repo list couldn't be read, so only the repos in `cores.json` "
-            "`known_repos` that this token can reach are shown.", ""] if PARTIAL else []),
+        *(["> ⚠️ The org's repo list couldn't be read; only `known_repos` from `cores.json` are shown.", ""]
+          if PARTIAL else []),
         "## Needs attention",
         "",
-        *([f"- {t}" for t in todo] or ["Nothing."]),
-        "",
-        "## Provenance cores",
-        "",
-        "| Core | App uses | Engine repo | Latest release |",
-        "|---|---|---|---|",
-        *rows,
-        "",
-        "## Engine repos",
-        "",
-        "| Repo | In app | Latest release | Releases | Unreleased commits | Last commit | Latest CI run |",
-        "|---|---|---|---|---|---|---|",
-        *repo_rows,
-        "",
     ]
+    if not m.todos:
+        out += ["Nothing.", ""]
+    for kind, (heading, tone) in KINDS.items():
+        items = [t for t in m.todos if t.kind == kind]
+        if not items:
+            continue
+        out += [f"### {ICON[tone]} {esc(heading)} ({len(items)})", "", "| | |", "|---|---|"]
+        out += [f"| **{esc(t.subject)}** | {md_link(t.text, t.url) if t.url else esc(t.text)} |" for t in items]
+        out.append("")
+    out += ["## Provenance cores", "", "| Core | App uses | Engine repo | Latest release |", "|---|---|---|---|"]
+    for core, repo, tone, label in m.cores:
+        out.append(f"| {esc(core.dir)} | {ICON[tone]} {esc(label)} | {link(repo, core.repo)} | {release_cell(repo)} |")
+    out += ["", "## Engine repos", "",
+            "| Repo | In app | Latest release | Releases | Unreleased | Last commit | Latest CI run |",
+            "|---|---|---|---|---|---|---|"]
+    for repo in m.repos:
+        unreleased = "—" if repo.unreleased is None else str(repo.unreleased)
+        if repo.unreleased and repo.latest:
+            unreleased = md_link(unreleased, compare_url(repo))
+        tone, state = ci_state(repo.ci)
+        ci = f"{ICON[tone]} {md_link(repo.ci['name'] + ': ' + state, repo.ci['html_url'])}" if repo.ci else "—"
+        name = md_link(repo.name, repo.url) + (" (archived)" if repo.archived else "")
+        out.append(f"| {name} | {'✓' if repo.name in m.used else ''} | {release_cell(repo)} | "
+                   f"{len(repo.releases)} | {unreleased} | {repo.last_commit or '—'} | {ci} |")
+    out.append("")
     return "\n".join(out)
+
+
+def h(text) -> str:
+    return html.escape(str(text), quote=True)
+
+
+def a(label, url, cls="") -> str:
+    if not url:
+        return h(label)
+    return f'<a href="{h(url)}"{f" class={chr(34)}{cls}{chr(34)}" if cls else ""}>{h(label)}</a>'
+
+
+def pill(tone: str, label: str, url: str | None = None) -> str:
+    inner = a(label, url) if url else h(label)
+    return f'<span class="pill {tone}">{inner}</span>'
+
+
+CSS = """
+:root{--bg:#fff;--fg:#1f2328;--muted:#656d76;--line:#d0d7de;--head:#f6f8fa;--row:#fafbfc;
+--good:#1a7f37;--good-bg:#dafbe1;--warn:#9a6700;--warn-bg:#fff8c5;--bad:#cf222e;--bad-bg:#ffebe9;
+--info:#0969da;--info-bg:#ddf4ff;--mute-bg:#eaeef2;--link:#0969da}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--muted:#8d96a0;--line:#30363d;
+--head:#161b22;--row:#11161d;--good:#3fb950;--good-bg:#12261e;--warn:#d29922;--warn-bg:#272115;
+--bad:#f85149;--bad-bg:#2d1517;--info:#58a6ff;--info-bg:#121d2f;--mute-bg:#21262d;--link:#58a6ff}}
+*{box-sizing:border-box}.scroll{overflow-x:auto}body{margin:0;background:var(--bg);color:var(--fg);
+font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1200px;overflow-wrap:anywhere;margin:0 auto;padding:24px 20px 60px}a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 10px}
+.sub{color:var(--muted);margin:0 0 18px}code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;
+background:var(--mute-bg);padding:1px 5px;border-radius:5px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--head)}
+.card b{display:block;font-size:24px}.card span{color:var(--muted);font-size:12px}
+.card.bad b{color:var(--bad)}.card.warn b{color:var(--warn)}.card.info b{color:var(--info)}.card.good b{color:var(--good)}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
+.group{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.group h3{margin:0;padding:8px 12px;font-size:13px;border-bottom:1px solid var(--line);display:flex;
+justify-content:space-between}.group.bad h3{background:var(--bad-bg);color:var(--bad)}
+.group.warn h3{background:var(--warn-bg);color:var(--warn)}.group.info h3{background:var(--info-bg);color:var(--info)}
+.group.muted h3{background:var(--mute-bg);color:var(--muted)}
+.group ul{list-style:none;margin:0;padding:4px 0;max-height:280px;overflow:auto}
+.group li{padding:4px 12px;display:grid;grid-template-columns:minmax(0,165px) minmax(0,1fr);gap:10px;font-size:13px}.group li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{background:var(--head);font-size:12px;color:var(--muted);font-weight:600;position:sticky;top:0;cursor:pointer}
+.sort{all:unset;cursor:pointer}.sort:focus-visible{outline:2px solid var(--link);border-radius:4px}
+tbody tr:nth-child(even){background:var(--row)}td.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill a{color:inherit}.pill.good{background:var(--good-bg);color:var(--good)}.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}.pill.info{background:var(--info-bg);color:var(--info)}
+.pill.muted{background:var(--mute-bg);color:var(--muted)}.date{color:var(--muted);font-size:12px}
+.tag{font-size:11px;color:var(--muted);margin-left:6px}input{width:100%;max-width:320px;padding:6px 10px;
+border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);margin:0 0 10px}
+"""
+
+JS = """
+document.querySelectorAll('input[data-filter]').forEach(i=>i.addEventListener('input',()=>{
+const q=i.value.toLowerCase();document.querySelectorAll('#'+i.dataset.filter+' tbody tr').forEach(r=>{
+r.style.display=r.textContent.toLowerCase().includes(q)?'':'none'})}));
+const NUM=/^-?\\d+(\\.\\d+)?$/;
+document.querySelectorAll('th').forEach(th=>{th.scope='col';const btn=document.createElement('button');
+btn.className='sort';btn.textContent=th.textContent;th.textContent='';th.appendChild(btn);
+btn.addEventListener('click',()=>{
+const t=th.closest('table'),b=t.tBodies[0],i=[...th.parentNode.children].indexOf(th),d=th.dataset.d=th.dataset.d==='1'?'-1':'1';
+t.querySelectorAll('th').forEach(o=>o.removeAttribute('aria-sort'));th.setAttribute('aria-sort',d==='1'?'ascending':'descending');
+[...b.rows].sort((x,y)=>{const a=x.cells[i].dataset.v??x.cells[i].textContent.trim(),c=y.cells[i].dataset.v??y.cells[i].textContent.trim();
+return (NUM.test(a)&&NUM.test(c)?Number(a)-Number(c):a.localeCompare(c,undefined,{numeric:true}))*d}).forEach(r=>b.appendChild(r))})});
+"""
+
+
+def render_html(m: Model) -> str:
+    count = {k: sum(t.kind == k for t in m.todos) for k in KINDS}
+    prebuilt = sum(tone in ("good", "warn") and label.startswith("prebuilt") and "unverified" not in label
+                   for _, _, tone, label in m.cores)
+    cards = [("good", prebuilt, f"of {len(m.cores)} cores use a prebuilt"),
+             ("info", count["wire"], "releases not wired"),
+             ("bad", count["broken"] + count["ci"], "broken pins / CI failing or blocked"),
+             ("warn", count["unreleased"] + count["stale"], "unreleased work / stale pins"),
+             ("muted", count["rename"], "repos to rename")]
+    groups = []
+    for kind, (heading, tone) in KINDS.items():
+        items = [t for t in m.todos if t.kind == kind]
+        if items:
+            lis = "".join(f"<li><b>{h(t.subject)}</b><span>{a(t.text, t.url)}</span></li>" for t in items)
+            groups.append(f'<div class="group {tone}"><h3><span>{h(heading)}</span><span>{len(items)}</span></h3>'
+                          f"<ul>{lis}</ul></div>")
+    core_rows = []
+    for core, repo, tone, label in m.cores:
+        rel = repo.latest if repo else None
+        core_rows.append(
+            "<tr>"
+            f"<td><b>{h(core.dir)}</b></td>"
+            f"<td>{pill(tone, label)}</td>"
+            f"<td>{a(repo.name, repo.url) if repo else h(core.repo or '—')}</td>"
+            f"<td>{a(rel['tag_name'], rel['html_url']) if rel else '—'} "
+            f"<span class=date>{h((rel['published_at'] or '')[:10]) if rel else ''}</span></td>"
+            "</tr>")
+    repo_rows = []
+    for repo in m.repos:
+        rel = repo.latest
+        un = repo.unreleased
+        un_cell = "—" if un is None else (pill("warn", str(un), compare_url(repo)) if un and rel else "0")
+        tone, state = ci_state(repo.ci)
+        ci = pill(tone, f"{repo.ci['name']}: {state}", repo.ci["html_url"]) if repo.ci else "—"
+        tags = ("" if repo.renamed or repo.archived else '<span class="tag">rename</span>') + \
+               ('<span class="tag">archived</span>' if repo.archived else "")
+        repo_rows.append(
+            "<tr>"
+            f"<td>{a(repo.name, repo.url)}{tags}</td>"
+            f"<td>{'✓' if repo.name in m.used else ''}</td>"
+            f"<td>{pill('good', rel['tag_name'], rel['html_url']) if rel else pill('muted', 'none')} "
+            f"<span class=date>{h((rel['published_at'] or '')[:10]) if rel else ''}</span></td>"
+            f'<td class="num">{len(repo.releases)}</td>'
+            f'<td class="num" data-v="{un if un is not None else -1}">{un_cell}</td>'
+            f'<td class="date">{h(repo.last_commit or "—")}</td>'
+            f"<td>{ci}</td></tr>")
+    partial = ('<p class="pill warn" style="white-space:normal">The org\'s repo list couldn\'t be read; only known_repos are shown.</p>'
+               if PARTIAL else "")
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Provenance core status</title><style>{CSS}</style></head><body><main>
+<h1>Provenance core status</h1>
+<p class="sub">How <a href="https://github.com/{ORG}/Provenance/tree/{h(m.ref_sha)}">Provenance <code>develop</code>
+@ <code>{h(m.ref_sha[:7])}</code></a> gets each core, and the state of every engine repo.
+Generated by <code>scripts/core/core-dashboard.py</code> every 3 hours.
+<a href="https://github.com/{ORG}/.github/blob/main/docs/cores.md">Markdown version</a>.</p>
+{partial}
+<div class="cards">{"".join(f'<div class="card {t}"><b>{n}</b><span>{h(lbl)}</span></div>' for t, n, lbl in cards)}</div>
+<h2>Needs attention</h2>
+<div class="groups">{"".join(groups) or "<p>Nothing.</p>"}</div>
+<h2>Provenance cores</h2>
+<input data-filter="cores" placeholder="Filter cores…">
+<div class="scroll"><table id="cores"><thead><tr><th>Core</th><th>App uses</th><th>Engine repo</th><th>Latest release</th></tr></thead>
+<tbody>{"".join(core_rows)}</tbody></table></div>
+<h2>Engine repos</h2>
+<input data-filter="repos" placeholder="Filter repos…">
+<div class="scroll"><table id="repos"><thead><tr><th>Repo</th><th>In app</th><th>Latest release</th><th>Releases</th>
+<th>Unreleased</th><th>Last commit</th><th>Latest CI run</th></tr></thead>
+<tbody>{"".join(repo_rows)}</tbody></table></div>
+</main><script>{JS}</script></body></html>
+"""
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--provenance", type=Path, required=True, help="Provenance checkout")
     parser.add_argument("--ref", default="HEAD", help="commit to read (default HEAD)")
-    parser.add_argument("--output", type=Path, default=ROOT / "docs" / "cores.md")
+    parser.add_argument("--output", type=Path, default=ROOT / "docs" / "cores.md",
+                        help="Markdown page; the HTML page is written next to it as .html")
     args = parser.parse_args()
 
     ref_sha = git(args.provenance, "rev-parse", args.ref).strip()
@@ -410,8 +617,10 @@ def main() -> int:
                 if not PARTIAL:
                     raise
     repos = {name: load_repo(meta) for name, meta in metas.items()}
-    text = render(cores, repos, ref_sha)
+    model = build(cores, repos, ref_sha)
+    text = render_md(model)
     args.output.write_text(text)
+    args.output.with_suffix(".html").write_text(render_html(model))
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a") as handle:
             handle.write(text)

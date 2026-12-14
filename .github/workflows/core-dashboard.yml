@@ -1,6 +1,6 @@
 name: Core dashboard
 
-# Regenerates docs/cores.md: how Provenance develop gets each core (Core-* SwiftPM
+# Regenerates docs/cores.md and docs/cores.html (served by Pages; .nojekyll keeps it as is): how Provenance develop gets each core (Core-* SwiftPM
 # release or in-repo source), every engine repo's releases, commits not yet
 # released, and its latest CI run. Commits only when the page changes.
 on:
@@ -9,10 +9,14 @@ on:
   repository_dispatch:
     types: [core-released, provenance-cores-changed]
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/core/core-dashboard.py', 'scripts/core/cores.json', '.github/workflows/core-dashboard.yml']
 
 permissions:
   contents: write
   actions: read
+  pages: write
 
 concurrency:
   group: core-dashboard
@@ -38,13 +42,24 @@ jobs:
         run: python3 scripts/core/core-dashboard.py --provenance provenance
       - name: Commit and push
         run: |
-          if git diff --quiet docs/cores.md && git ls-files --error-unmatch docs/cores.md >/dev/null 2>&1; then
+          git add docs/cores.md docs/cores.html
+          if git diff --cached --quiet; then
             echo "No changes"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/cores.md
           git commit -m "docs: update the core dashboard"
           git pull --rebase
           git push
+      # A push made with the workflow token may not start a Pages build, so ask for one on
+      # every run; a run with no changes then also repairs a build that was missed before.
+      - name: Request a Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in 1 2 3; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" && exit 0
+            sleep $((i * 10))
+          done
+          echo "::error::Pages build request failed"; exit 1
