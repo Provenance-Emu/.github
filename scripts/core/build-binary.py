@@ -24,9 +24,14 @@ MATRIX = [
 
 
 def target_matrix(config):
+    """The slices to build: every MATRIX entry, less any SDK in engine.json's
+    `exclude_sdks` (for engines that can't build there, e.g. OpenGL ES on xros)."""
     versions = config.get("target_versions", {})
+    excluded = set(config.get("exclude_sdks", []))
+    if unknown := excluded - {sdk for sdk, *_ in MATRIX}:
+        raise SystemExit(f"exclude_sdks: unknown SDKs {sorted(unknown)}")
     return [(sdk, versions.get(sdk, platform), variant, archs)
-            for sdk, platform, variant, archs in MATRIX]
+            for sdk, platform, variant, archs in MATRIX if sdk not in excluded]
 
 
 C_SUFFIXES = {".c", ".m"}
@@ -160,6 +165,7 @@ def main():
     # `link` libraries themselves (test-swiftpm.py does the same); the lines stay
     # for those that import it, such as Swift with C++ interop.
     modulemap.extend(f'    link "{library}"' for library in config["link"])
+    modulemap.extend(f'    link framework "{framework}"' for framework in config.get("link_frameworks", []))
     modulemap.extend(["    export *", "}"])
     (module_directory / "module.modulemap").write_text("\n".join(modulemap) + "\n")
 
@@ -217,7 +223,7 @@ def main():
     run("xcodebuild", "-create-xcframework", *libraries, "-output", framework)
     with (framework / "Info.plist").open("rb") as info:
         slices = plistlib.load(info)["AvailableLibraries"]
-    if len(slices) != len(MATRIX):
+    if len(slices) != len(target_matrix(config)):
         raise SystemExit("Unexpected XCFramework slice count")
     licenses = config["license"]
     if isinstance(licenses, str):
