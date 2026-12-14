@@ -113,7 +113,7 @@ def org_core_repos() -> list[dict]:
                     repos.append(meta)
             except Forbidden:
                 pass
-    return [r for r in repos if is_core_repo(r["name"])]
+    return [r for r in repos if is_core_repo(r["name"]) and not r.get("private")]
 
 
 def semver(tag: str):
@@ -194,14 +194,14 @@ def submodule_urls(provenance: Path, ref: str) -> dict[str, str]:
         text = git(provenance, "show", f"{ref}:.gitmodules")
     except subprocess.CalledProcessError:
         return {}
-    urls, path = {}, None
-    for line in text.splitlines():
-        line = line.strip()
-        if line.startswith("path"):
-            path = line.split("=", 1)[1].strip()
-        elif line.startswith("url") and path:
-            urls[path] = line.split("=", 1)[1].strip()
-    return urls
+    entries = subprocess.run(["git", "config", "-f", "-", "--get-regexp", r"^submodule\..*\.(path|url)$"],
+                             input=text, capture_output=True, text=True).stdout
+    fields: dict[str, dict[str, str]] = {}
+    for line in entries.splitlines():
+        key, _, value = line.partition(" ")
+        name, _, attr = key[len("submodule."):].rpartition(".")
+        fields.setdefault(name, {})[attr] = value
+    return {f["path"]: f["url"] for f in fields.values() if "path" in f and "url" in f}
 
 
 def gitlink(provenance: Path, ref: str, path: str) -> str | None:
@@ -228,7 +228,8 @@ def provenance_cores(provenance: Path, ref: str) -> list[Core]:
                               submodule_sha=sha, note=url if not owned else ""))
             continue
         try:
-            manifest = re.sub(r"//[^\n]*", "", git(provenance, "show", f"{ref}:{path}/Package.swift"))
+            manifest = git(provenance, "show", f"{ref}:{path}/Package.swift")
+            manifest = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", manifest, flags=re.S))
         except subprocess.CalledProcessError:
             manifest = ""
         # A core's engine repo: a Core-*/*-Core submodule inside the core, else an alias.
@@ -280,8 +281,10 @@ def ci_cell(repo: Repo) -> str:
     if not run:
         return "—"
     state = run["conclusion"] or run["status"]
-    icon = {"success": "✅", "failure": "❌", "cancelled": "⚪", "skipped": "⚪"}.get(state, "🟡")
-    return f"{icon} {md_link(run['name'], run['html_url'])}"
+    icon = {"success": "✅", "failure": "❌", "timed_out": "❌", "startup_failure": "❌",
+            "cancelled": "⚪", "skipped": "⚪"}.get(state, "🟡")
+    label = run["name"] if state in ("success", "failure") else f"{run['name']} ({state})"
+    return f"{icon} {md_link(label, run['html_url'])}"
 
 
 def core_status(core: Core, repo: Repo | None) -> tuple[str, list[str]]:
@@ -329,7 +332,7 @@ def render(cores: list[Core], repos: dict[str, Repo], ref_sha: str) -> str:
     for core in sorted(cores, key=lambda c: c.dir.lower()):
         repo = repos.get(core.repo or "")
         status, items = core_status(core, repo)
-        todo += items
+        todo += [esc(item) for item in items]
         rows.append(f"| {esc(core.dir)} | {esc(status)} | {link(repo, core.repo)} | {release_cell(repo)} |")
 
     repo_rows = []
@@ -339,11 +342,11 @@ def render(cores: list[Core], repos: dict[str, Repo], ref_sha: str) -> str:
             compare = (f"{repo.url}/compare/{urllib.parse.quote(repo.latest['tag_name'], safe='')}..."
                        f"{urllib.parse.quote(repo.branch, safe='')}")
             unreleased = md_link(str(repo.unreleased), compare)
-            todo.append(f"{repo.name}: {repo.unreleased} commit(s) on {repo.branch} since {esc(repo.latest['tag_name'])}")
+            todo.append(f"{repo.name}: {repo.unreleased} commit(s) on {esc(repo.branch)} since {esc(repo.latest['tag_name'])}")
         elif repo.latest is None and not repo.archived:
             todo.append(f"{repo.name}: no release yet")
-        if repo.ci and repo.ci["conclusion"] == "failure":
-            todo.append(f"{repo.name}: latest {repo.branch} run failed ({md_link(repo.ci['name'], repo.ci['html_url'])})")
+        if repo.ci and repo.ci["conclusion"] in ("failure", "timed_out", "startup_failure", "action_required"):
+            todo.append(f"{repo.name}: latest {esc(repo.branch)} run {'failed' if repo.ci['conclusion'] == 'failure' else repo.ci['conclusion'].replace('_', ' ')} ({md_link(repo.ci['name'], repo.ci['html_url'])})")
         if not repo.renamed and not repo.archived:
             todo.append(f"{repo.name}: not named Core-<Name> yet")
         in_app = "yes" if repo.name in used else "no"
@@ -400,7 +403,7 @@ def main() -> int:
                 core.repo = None
                 continue
             try:
-                if meta := api(f"repos/{ORG}/{core.repo}"):
+                if (meta := api(f"repos/{ORG}/{core.repo}")) and not meta.get("private"):
                     core.repo = meta["name"]  # GitHub follows renames: use the current name
                     metas.setdefault(meta["name"], meta)
             except Forbidden:
