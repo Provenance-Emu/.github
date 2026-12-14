@@ -40,6 +40,7 @@ RELEASE = re.compile(
     r'revision:\s*"(?P<revision>[0-9a-f]{40})",\s*'
     r'submodule:\s*"(?P<submodule>[^"]+)"\s*\)')
 ARCHIVE = re.compile(r'let engineRelease = "(?P<tag>[^"]+)"')
+REPO_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
 SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 
 
@@ -72,7 +73,9 @@ def api(path: str):
                 return None
             limited = error.code == 429 or (error.code == 403 and (
                 error.headers.get("Retry-After") or error.headers.get("X-RateLimit-Remaining") == "0"))
-            if limited and attempt < 3:
+            if limited and attempt == 3:
+                raise RuntimeError(f"rate limited: {path}") from error
+            if limited:
                 reset = int(error.headers.get("X-RateLimit-Reset") or 0) - time.time()
                 time.sleep(min(max(int(error.headers.get("Retry-After") or 0), reset, 5), 120))
                 continue
@@ -141,13 +144,14 @@ class Repo:
 
 
 def has_binary(release: dict) -> bool:
-    return any(a["name"].endswith(".zip") for a in release.get("assets", []))
+    return any(a["name"].endswith(".xcframework.zip") for a in release.get("assets", []))
 
 
 def load_repo(meta: dict) -> Repo:
     repo = Repo(meta["name"], meta["html_url"], meta["default_branch"], meta["archived"],
-                meta["fork"], meta["pushed_at"][:10])
+                meta["fork"], (meta.get("pushed_at") or "")[:10])
     path = f"repos/{ORG}/{repo.name}"
+    branch = urllib.parse.quote(repo.branch, safe="")
     repo.releases = [r for r in api_pages(f"{path}/releases") if not r["draft"]]
     final = [r for r in repo.releases if not r["prerelease"]]
     stable = [r for r in final if semver(r["tag_name"])]
@@ -155,13 +159,13 @@ def load_repo(meta: dict) -> Repo:
         repo.latest = max(stable, key=lambda r: semver(r["tag_name"]))
     elif final:  # older repos tag engine-1.0.0 and the like
         repo.latest = max(final, key=lambda r: r["published_at"] or "")
-    head = api(f"{path}/commits/{repo.branch}")
+    head = api(f"{path}/commits/{branch}")
     if head:
         repo.last_commit = head["commit"]["committer"]["date"][:10]
     if repo.latest:
-        compare = api(f"{path}/compare/{repo.latest['tag_name']}...{repo.branch}")
+        compare = api(f"{path}/compare/{urllib.parse.quote(repo.latest['tag_name'], safe='')}...{branch}")
         repo.unreleased = compare["ahead_by"] if compare else None
-    runs = api(f"{path}/actions/runs?branch={repo.branch}&per_page=1")
+    runs = api(f"{path}/actions/runs?branch={branch}&per_page=1")
     if runs and runs.get("workflow_runs"):
         repo.ci = runs["workflow_runs"][0]
     return repo
@@ -224,7 +228,7 @@ def provenance_cores(provenance: Path, ref: str) -> list[Core]:
                               submodule_sha=sha, note=url if not owned else ""))
             continue
         try:
-            manifest = git(provenance, "show", f"{ref}:{path}/Package.swift")
+            manifest = re.sub(r"//[^\n]*", "", git(provenance, "show", f"{ref}:{path}/Package.swift"))
         except subprocess.CalledProcessError:
             manifest = ""
         # A core's engine repo: a Core-*/*-Core submodule inside the core, else an alias.
@@ -326,13 +330,14 @@ def render(cores: list[Core], repos: dict[str, Repo], ref_sha: str) -> str:
         repo = repos.get(core.repo or "")
         status, items = core_status(core, repo)
         todo += items
-        rows.append(f"| {core.dir} | {status} | {link(repo, core.repo)} | {release_cell(repo)} |")
+        rows.append(f"| {esc(core.dir)} | {esc(status)} | {link(repo, core.repo)} | {release_cell(repo)} |")
 
     repo_rows = []
     for repo in sorted(repos.values(), key=lambda r: (not r.renamed, r.name.lower())):
         unreleased = "—" if repo.unreleased is None else str(repo.unreleased)
         if repo.unreleased and repo.latest:
-            compare = f"{repo.url}/compare/{urllib.parse.quote(repo.latest['tag_name'])}...{repo.branch}"
+            compare = (f"{repo.url}/compare/{urllib.parse.quote(repo.latest['tag_name'], safe='')}..."
+                       f"{urllib.parse.quote(repo.branch, safe='')}")
             unreleased = md_link(str(repo.unreleased), compare)
             todo.append(f"{repo.name}: {repo.unreleased} commit(s) on {repo.branch} since {esc(repo.latest['tag_name'])}")
         elif repo.latest is None and not repo.archived:
@@ -390,9 +395,14 @@ def main() -> int:
     metas = {r["name"]: r for r in org_core_repos()}
     for core in cores:  # a core whose repo isn't Core-*/-Core named still gets a row
         if core.repo and core.repo not in metas:
+            if not REPO_NAME.match(core.repo):
+                print(f"skipping odd repo name {core.repo!r} for {core.dir}", file=sys.stderr)
+                core.repo = None
+                continue
             try:
                 if meta := api(f"repos/{ORG}/{core.repo}"):
-                    metas[core.repo] = meta
+                    core.repo = meta["name"]  # GitHub follows renames: use the current name
+                    metas.setdefault(meta["name"], meta)
             except Forbidden:
                 if not PARTIAL:
                     raise
