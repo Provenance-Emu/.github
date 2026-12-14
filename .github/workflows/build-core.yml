@@ -29,7 +29,7 @@ jobs:
           echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@v6
         with:
-          submodules: true
+          submodules: recursive
           persist-credentials: false
       - name: Fetch shared tooling at the workflow revision
         env:
