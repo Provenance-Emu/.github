@@ -9,10 +9,14 @@ on:
   repository_dispatch:
     types: [core-released, provenance-cores-changed]
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/core/core-dashboard.py', 'scripts/core/cores.json', '.github/workflows/core-dashboard.yml']
 
 permissions:
   contents: write
   actions: read
+  pages: write
 
 concurrency:
   group: core-dashboard
@@ -37,6 +41,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/core/core-dashboard.py --provenance provenance
       - name: Commit and push
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git add docs/cores.md docs/cores.html
           if git diff --cached --quiet; then
@@ -48,3 +54,5 @@ jobs:
           git commit -m "docs: update the core dashboard"
           git pull --rebase
           git push
+          # A push made with the workflow token may not start a Pages build, so ask for one.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::Pages build request failed"

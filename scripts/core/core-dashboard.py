@@ -394,6 +394,7 @@ def build(cores: list[Core], repos: dict[str, Repo], ref_sha: str) -> Model:
     return Model(ref_sha, rows, ordered, {c.repo for c in cores if c.repo}, todos)
 
 
+PAGES_URL = "https://provenance-emu.com/.github/docs/cores.html"
 ICON = {"good": "🟢", "warn": "🟠", "bad": "🔴", "info": "🔵", "muted": "⚪"}
 
 
@@ -414,7 +415,7 @@ def render_md(m: Model) -> str:
         "",
         f"How [Provenance `develop`](https://github.com/{ORG}/Provenance/tree/{m.ref_sha}) "
         f"(`{m.ref_sha[:7]}`) gets each core, and the state of every engine repo. "
-        f"Styled version: [cores.html](cores.html).",
+        f"Styled version: [provenance-emu.com/.github/docs/cores.html]({PAGES_URL}).",
         "",
         *(["> ⚠️ The org's repo list couldn't be read; only `known_repos` from `cores.json` are shown.", ""]
           if PARTIAL else []),
@@ -440,8 +441,8 @@ def render_md(m: Model) -> str:
         unreleased = "—" if repo.unreleased is None else str(repo.unreleased)
         if repo.unreleased and repo.latest:
             unreleased = md_link(unreleased, compare_url(repo))
-        tone, _ = ci_state(repo.ci)
-        ci = f"{ICON[tone]} {md_link(repo.ci['name'], repo.ci['html_url'])}" if repo.ci else "—"
+        tone, state = ci_state(repo.ci)
+        ci = f"{ICON[tone]} {md_link(repo.ci['name'] + ': ' + state, repo.ci['html_url'])}" if repo.ci else "—"
         name = md_link(repo.name, repo.url) + (" (archived)" if repo.archived else "")
         out.append(f"| {name} | {'✓' if repo.name in m.used else ''} | {release_cell(repo)} | "
                    f"{len(repo.releases)} | {unreleased} | {repo.last_commit or '—'} | {ci} |")
@@ -471,9 +472,9 @@ CSS = """
 @media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--muted:#8d96a0;--line:#30363d;
 --head:#161b22;--row:#11161d;--good:#3fb950;--good-bg:#12261e;--warn:#d29922;--warn-bg:#272115;
 --bad:#f85149;--bad-bg:#2d1517;--info:#58a6ff;--info-bg:#121d2f;--mute-bg:#21262d;--link:#58a6ff}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+*{box-sizing:border-box}.scroll{overflow-x:auto}body{margin:0;background:var(--bg);color:var(--fg);
 font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
-main{max-width:1200px;margin:0 auto;padding:24px 20px 60px}a{color:var(--link);text-decoration:none}
+main{max-width:1200px;overflow-wrap:anywhere;margin:0 auto;padding:24px 20px 60px}a{color:var(--link);text-decoration:none}
 a:hover{text-decoration:underline}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 10px}
 .sub{color:var(--muted);margin:0 0 18px}code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;
 background:var(--mute-bg);padding:1px 5px;border-radius:5px}
@@ -481,14 +482,14 @@ background:var(--mute-bg);padding:1px 5px;border-radius:5px}
 .card{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--head)}
 .card b{display:block;font-size:24px}.card span{color:var(--muted);font-size:12px}
 .card.bad b{color:var(--bad)}.card.warn b{color:var(--warn)}.card.info b{color:var(--info)}.card.good b{color:var(--good)}
-.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px}
 .group{border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .group h3{margin:0;padding:8px 12px;font-size:13px;border-bottom:1px solid var(--line);display:flex;
 justify-content:space-between}.group.bad h3{background:var(--bad-bg);color:var(--bad)}
 .group.warn h3{background:var(--warn-bg);color:var(--warn)}.group.info h3{background:var(--info-bg);color:var(--info)}
 .group.muted h3{background:var(--mute-bg);color:var(--muted)}
 .group ul{list-style:none;margin:0;padding:4px 0;max-height:280px;overflow:auto}
-.group li{padding:4px 12px;display:grid;grid-template-columns:165px 1fr;gap:10px;font-size:13px}.group li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group li{padding:4px 12px;display:grid;grid-template-columns:minmax(0,165px) minmax(0,1fr);gap:10px;font-size:13px}.group li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 table{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 th{background:var(--head);font-size:12px;color:var(--muted);font-weight:600;position:sticky;top:0;cursor:pointer}
@@ -505,10 +506,13 @@ JS = """
 document.querySelectorAll('input[data-filter]').forEach(i=>i.addEventListener('input',()=>{
 const q=i.value.toLowerCase();document.querySelectorAll('#'+i.dataset.filter+' tbody tr').forEach(r=>{
 r.style.display=r.textContent.toLowerCase().includes(q)?'':'none'})}));
-document.querySelectorAll('th').forEach((th,_)=>th.addEventListener('click',()=>{
+const NUM=/^-?\\d+(\\.\\d+)?$/;
+document.querySelectorAll('th').forEach(th=>{th.tabIndex=0;th.setAttribute('role','button');
+th.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();th.click()}});
+th.addEventListener('click',()=>{
 const t=th.closest('table'),b=t.tBodies[0],i=[...th.parentNode.children].indexOf(th),d=th.dataset.d=th.dataset.d==='1'?'-1':'1';
 [...b.rows].sort((x,y)=>{const a=x.cells[i].dataset.v??x.cells[i].textContent.trim(),c=y.cells[i].dataset.v??y.cells[i].textContent.trim();
-const n=parseFloat(a)-parseFloat(c);return (isNaN(n)?a.localeCompare(c):n)*d}).forEach(r=>b.appendChild(r))}));
+return (NUM.test(a)&&NUM.test(c)?Number(a)-Number(c):a.localeCompare(c))*d}).forEach(r=>b.appendChild(r))})});
 """
 
 
@@ -545,7 +549,7 @@ def render_html(m: Model) -> str:
         un_cell = "—" if un is None else (pill("warn", str(un), compare_url(repo)) if un and rel else "0")
         tone, state = ci_state(repo.ci)
         ci = pill(tone, f"{repo.ci['name']}: {state}", repo.ci["html_url"]) if repo.ci else "—"
-        tags = ("" if repo.renamed else '<span class="tag">rename</span>') + \
+        tags = ("" if repo.renamed or repo.archived else '<span class="tag">rename</span>') + \
                ('<span class="tag">archived</span>' if repo.archived else "")
         repo_rows.append(
             "<tr>"
@@ -557,7 +561,7 @@ def render_html(m: Model) -> str:
             f'<td class="num" data-v="{un if un is not None else -1}">{un_cell}</td>'
             f'<td class="date">{h(repo.last_commit or "—")}</td>'
             f"<td>{ci}</td></tr>")
-    partial = ('<p class="pill warn">The org\'s repo list couldn\'t be read; only known_repos are shown.</p>'
+    partial = ('<p class="pill warn" style="white-space:normal">The org\'s repo list couldn\'t be read; only known_repos are shown.</p>'
                if PARTIAL else "")
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -573,13 +577,13 @@ Generated by <code>scripts/core/core-dashboard.py</code> every 3 hours.
 <div class="groups">{"".join(groups) or "<p>Nothing.</p>"}</div>
 <h2>Provenance cores</h2>
 <input data-filter="cores" placeholder="Filter cores…">
-<table id="cores"><thead><tr><th>Core</th><th>App uses</th><th>Engine repo</th><th>Latest release</th></tr></thead>
-<tbody>{"".join(core_rows)}</tbody></table>
+<div class="scroll"><table id="cores"><thead><tr><th>Core</th><th>App uses</th><th>Engine repo</th><th>Latest release</th></tr></thead>
+<tbody>{"".join(core_rows)}</tbody></table></div>
 <h2>Engine repos</h2>
 <input data-filter="repos" placeholder="Filter repos…">
-<table id="repos"><thead><tr><th>Repo</th><th>In app</th><th>Latest release</th><th>Releases</th>
+<div class="scroll"><table id="repos"><thead><tr><th>Repo</th><th>In app</th><th>Latest release</th><th>Releases</th>
 <th>Unreleased</th><th>Last commit</th><th>Latest CI run</th></tr></thead>
-<tbody>{"".join(repo_rows)}</tbody></table>
+<tbody>{"".join(repo_rows)}</tbody></table></div>
 </main><script>{JS}</script></body></html>
 """
 
