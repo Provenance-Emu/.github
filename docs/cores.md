@@ -6,7 +6,7 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 
 ## Needs attention
 
-### 🔴 Latest CI run failed or needs action (8)
+### 🔴 Latest CI run failed or needs action (6)
 
 | | |
 |---|---|
@@ -14,10 +14,8 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 | **Core-Gambatte** | [Package XCFramework failed on master](https://github.com/Provenance-Emu/Core-Gambatte/actions/runs/49250955918) |
 | **Core-Mednafen** | [Package XCFramework failed on master](https://github.com/Provenance-Emu/Core-Mednafen/actions/runs/49405060363) |
 | **Core-Mupen64Plus** | [Package XCFramework failed on master](https://github.com/Provenance-Emu/Core-Mupen64Plus/actions/runs/49391965357) |
-| **Core-PicoDrive** | [Package XCFramework failed on master](https://github.com/Provenance-Emu/Core-PicoDrive/actions/runs/49246217764) |
 | **Core-PPSSPP** | [Package XCFramework failed on master](https://github.com/Provenance-Emu/Core-PPSSPP/actions/runs/49378665965) |
 | **Core-ProSystem** | [Package XCFramework failed on master](https://github.com/Provenance-Emu/Core-ProSystem/actions/runs/49246209428) |
-| **Core-VisualBoyAdvance** | [Package XCFramework failed on master](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/actions/runs/49250111681) |
 
 ### 🟠 Pin behind the latest release (1)
 
@@ -40,7 +38,7 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 | **snes9x** | [Core-SNES9x v0.1.1 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-SNES9x/releases/tag/v0.1.1) |
 | **VisualBoyAdvance-M** | [Core-VisualBoyAdvance v0.1.1 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/releases/tag/v0.1.1) |
 
-### 🟠 Commits not in a release (7)
+### 🟠 Commits not in a release (9)
 
 | | |
 |---|---|
@@ -48,9 +46,11 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 | **Core-Bliss** | [5 commit(s) on provenance-spm since engine-1.0.0](https://github.com/Provenance-Emu/Core-Bliss/compare/engine-1.0.0...provenance-spm) |
 | **Core-CrabEmu** | [5 commit(s) on provenance since engine-1.0.0](https://github.com/Provenance-Emu/Core-CrabEmu/compare/engine-1.0.0...provenance) |
 | **Core-ep128emu** | [3 commit(s) on Provenance since apple-1.2.13-7746bbc-r3](https://github.com/Provenance-Emu/Core-ep128emu/compare/apple-1.2.13-7746bbc-r3...Provenance) |
+| **Core-PicoDrive** | [3 commit(s) on master since v0.1.0](https://github.com/Provenance-Emu/Core-PicoDrive/compare/v0.1.0...master) |
 | **Core-SNES9x** | [4 commit(s) on master since v0.1.1](https://github.com/Provenance-Emu/Core-SNES9x/compare/v0.1.1...master) |
 | **Core-Stella** | [2 commit(s) on master since v0.1.6](https://github.com/Provenance-Emu/Core-Stella/compare/v0.1.6...master) |
 | **Core-VirtualJaguar** | [128 commit(s) on provenance since 1.0](https://github.com/Provenance-Emu/Core-VirtualJaguar/compare/1.0...provenance) |
+| **Core-VisualBoyAdvance** | [7 commit(s) on master since v0.1.1](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/compare/v0.1.1...master) |
 
 ### ⚪ No release yet (10)
 
@@ -65,13 +65,7 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 | **Core-PokeMini** | [no release yet](https://github.com/Provenance-Emu/Core-PokeMini/releases) |
 | **Core-Potator** | [no release yet](https://github.com/Provenance-Emu/Core-Potator/releases) |
 | **Core-UME** | [no release yet](https://github.com/Provenance-Emu/Core-UME/releases) |
-| **VecXGL-Core** | [no release yet](https://github.com/Provenance-Emu/VecXGL-Core/releases) |
-
-### ⚪ Not named Core-\<Name\> yet (1)
-
-| | |
-|---|---|
-| **VecXGL-Core** | [rename the repo in its settings](https://github.com/Provenance-Emu/VecXGL-Core/settings) |
+| **Core-VecXGL** | [no release yet](https://github.com/Provenance-Emu/Core-VecXGL/releases) |
 
 ## Provenance cores
 
@@ -119,7 +113,7 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 | [Core-mGBA](https://github.com/Provenance-Emu/Core-mGBA) | ✓ | none | 0 | — | 2026-12-14 | 🟢 [Graph Update: pip in /src/platform/python #1790787687: success](https://github.com/Provenance-Emu/Core-mGBA/actions/runs/49418271783) |
 | [Core-Mupen64Plus](https://github.com/Provenance-Emu/Core-Mupen64Plus) | ✓ | [v0.1.2](https://github.com/Provenance-Emu/Core-Mupen64Plus/releases/tag/v0.1.2) <sub>2026-12-14</sub> | 3 | 0 | 2026-12-14 | 🔴 [Package XCFramework: failure](https://github.com/Provenance-Emu/Core-Mupen64Plus/actions/runs/49391965357) |
 | [Core-O2EM](https://github.com/Provenance-Emu/Core-O2EM) |  | none | 0 | — | 2024-05-12 | — |
-| [Core-PicoDrive](https://github.com/Provenance-Emu/Core-PicoDrive) | ✓ | [v0.1.0](https://github.com/Provenance-Emu/Core-PicoDrive/releases/tag/v0.1.0) <sub>2026-12-14</sub> | 1 | 0 | 2026-12-14 | 🔴 [Package XCFramework: failure](https://github.com/Provenance-Emu/Core-PicoDrive/actions/runs/49246217764) |
+| [Core-PicoDrive](https://github.com/Provenance-Emu/Core-PicoDrive) | ✓ | [v0.1.0](https://github.com/Provenance-Emu/Core-PicoDrive/releases/tag/v0.1.0) <sub>2026-12-14</sub> | 1 | [3](https://github.com/Provenance-Emu/Core-PicoDrive/compare/v0.1.0...master) | 2026-12-14 | 🟠 [Package XCFramework: queued](https://github.com/Provenance-Emu/Core-PicoDrive/actions/runs/49424337646) |
 | [Core-PokeMini](https://github.com/Provenance-Emu/Core-PokeMini) |  | none | 0 | — | 2018-03-22 | — |
 | [Core-Potator](https://github.com/Provenance-Emu/Core-Potator) |  | none | 0 | — | 2021-02-20 | — |
 | [Core-PPSSPP](https://github.com/Provenance-Emu/Core-PPSSPP) | ✓ | [v0.1.1](https://github.com/Provenance-Emu/Core-PPSSPP/releases/tag/v0.1.1) <sub>2026-12-14</sub> | 2 | 0 | 2026-12-14 | 🔴 [Package XCFramework: failure](https://github.com/Provenance-Emu/Core-PPSSPP/actions/runs/49378665965) |
@@ -127,6 +121,6 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 | [Core-SNES9x](https://github.com/Provenance-Emu/Core-SNES9x) | ✓ | [v0.1.1](https://github.com/Provenance-Emu/Core-SNES9x/releases/tag/v0.1.1) <sub>2026-12-14</sub> | 2 | [4](https://github.com/Provenance-Emu/Core-SNES9x/compare/v0.1.1...master) | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-SNES9x/actions/runs/49410440966) |
 | [Core-Stella](https://github.com/Provenance-Emu/Core-Stella) | ✓ | [v0.1.6](https://github.com/Provenance-Emu/Core-Stella/releases/tag/v0.1.6) <sub>2026-12-14</sub> | 7 | [2](https://github.com/Provenance-Emu/Core-Stella/compare/v0.1.6...master) | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-Stella/actions/runs/49204519169) |
 | [Core-UME](https://github.com/Provenance-Emu/Core-UME) |  | none | 0 | — | 2022-12-16 | — |
+| [Core-VecXGL](https://github.com/Provenance-Emu/Core-VecXGL) |  | none | 0 | — | 2022-07-11 | — |
 | [Core-VirtualJaguar](https://github.com/Provenance-Emu/Core-VirtualJaguar) |  | [1.0](https://github.com/Provenance-Emu/Core-VirtualJaguar/releases/tag/1.0) <sub>2018-10-24</sub> | 1 | [128](https://github.com/Provenance-Emu/Core-VirtualJaguar/compare/1.0...provenance) | 2026-12-09 | 🟢 [Upstream sync: success](https://github.com/Provenance-Emu/Core-VirtualJaguar/actions/runs/49176802831) |
-| [Core-VisualBoyAdvance](https://github.com/Provenance-Emu/Core-VisualBoyAdvance) | ✓ | [v0.1.1](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/releases/tag/v0.1.1) <sub>2026-12-14</sub> | 2 | 0 | 2026-12-14 | 🔴 [Package XCFramework: failure](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/actions/runs/49250111681) |
-| [VecXGL-Core](https://github.com/Provenance-Emu/VecXGL-Core) |  | none | 0 | — | 2022-07-11 | — |
+| [Core-VisualBoyAdvance](https://github.com/Provenance-Emu/Core-VisualBoyAdvance) | ✓ | [v0.1.1](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/releases/tag/v0.1.1) <sub>2026-12-14</sub> | 2 | [7](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/compare/v0.1.1...master) | 2026-12-14 | 🟠 [Package XCFramework: queued](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/actions/runs/49422171704) |
