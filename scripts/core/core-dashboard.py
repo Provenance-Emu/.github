@@ -211,7 +211,8 @@ def gitlink(provenance: Path, ref: str, path: str) -> str | None:
 
 
 def repo_name(url: str) -> str:
-    return url.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1]
+    name = url.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1]
+    return CONFIG.get("renamed", {}).get(name, name)
 
 
 def provenance_cores(provenance: Path, ref: str) -> list[Core]:
