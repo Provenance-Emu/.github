@@ -12,10 +12,11 @@ permissions:
 
 jobs:
   binary:
-    # MACOS_RUNNER_LABELS (an org or repo variable, JSON such as
-    # ["self-hosted","macOS","ARM64","studio"]) sends this job to the Studio runner.
-    # Fork pull requests always use the hosted pool: never run untrusted code there.
-    runs-on: ${{ (vars.MACOS_RUNNER_LABELS != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON(vars.MACOS_RUNNER_LABELS) || 'xcode-27' }}
+    # Trusted runs (pushes, manual runs, pull requests from this repository) go to the
+    # Studio runner: labels ["self-hosted","studio"], or the JSON label list in the org
+    # or repo variable CORE_RUNNER_LABELS (set it to ["xcode-27"] to use the hosted pool).
+    # Fork pull requests always use the hosted pool: never run untrusted code on the Studio.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CORE_RUNNER_LABELS || '["self-hosted","studio"]') || 'xcode-27' }}
     steps:
       - name: Select Studio Xcode
         if: runner.environment == 'self-hosted'
