@@ -1,0 +1,79 @@
+name: Sync engine fork with upstream
+
+# Called from an engine fork (Provenance-Emu/snes9x, fceux, ...) on its Provenance
+# branch, which must be the fork's default branch so the schedule runs. Merges
+# upstream into it, keeps the Provenance patches, and tags the result <prefix><version>.
+# The Core-<Name> repo picks the new tip up with bump-engine.yml.
+# https://github.com/Provenance-Emu/.github/tree/main/scripts/forks
+on:
+  workflow_call:
+    inputs:
+      tooling-ref:
+        required: true
+        type: string
+      upstream:
+        description: Upstream repository, owner/name
+        required: true
+        type: string
+      mode:
+        description: tags (newest release tag) or branch (tip of upstream-branch)
+        required: false
+        type: string
+        default: tags
+      upstream-branch:
+        required: false
+        type: string
+        default: master
+      tag-pattern:
+        description: Extended regex an upstream release tag matches (tags mode)
+        required: false
+        type: string
+        default: '^v?[0-9]+(\.[0-9]+)+$'
+      tag-prefix:
+        required: false
+        type: string
+        default: pv-
+    outputs:
+      changed:
+        value: ${{ jobs.sync.outputs.changed }}
+      tag:
+        value: ${{ jobs.sync.outputs.tag }}
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.sync.outputs.changed }}
+      tag: ${{ steps.sync.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - name: Fetch shared tooling at the workflow revision
+        env:
+          WORKFLOW_SHA: ${{ inputs.tooling-ref }}
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/tooling"
+          git -C "$RUNNER_TEMP/tooling" fetch --depth=1 https://github.com/Provenance-Emu/.github.git "$WORKFLOW_SHA"
+          git -C "$RUNNER_TEMP/tooling" checkout --detach FETCH_HEAD
+      - id: sync
+        env:
+          UPSTREAM: ${{ inputs.upstream }}
+          MODE: ${{ inputs.mode }}
+          UPSTREAM_BRANCH: ${{ inputs.upstream-branch }}
+          TAG_PATTERN: ${{ inputs.tag-pattern }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/tooling/scripts/forks/sync-upstream.sh" "$UPSTREAM" "$MODE" "$UPSTREAM_BRANCH" "$TAG_PATTERN" "$TAG_PREFIX" | tee -a "$GITHUB_OUTPUT"
+          {
+            echo "Upstream \`$UPSTREAM\` ($MODE): $(sed -n 's/^label=//p' "$GITHUB_OUTPUT" | tail -n 1)"
+            echo "Changed: $(sed -n 's/^changed=//p' "$GITHUB_OUTPUT" | tail -n 1), tag: \`$(sed -n 's/^tag=//p' "$GITHUB_OUTPUT" | tail -n 1)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
