@@ -1,0 +1,61 @@
+name: Build and verify static XCFramework
+
+on:
+  workflow_call:
+    inputs:
+      tooling-ref:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  binary:
+    # MACOS_RUNNER_LABELS (an org or repo variable, JSON such as
+    # ["self-hosted","macOS","ARM64","studio"]) sends this job to the Studio runner.
+    # Fork pull requests always use the hosted pool: never run untrusted code there.
+    runs-on: ${{ (vars.MACOS_RUNNER_LABELS != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON(vars.MACOS_RUNNER_LABELS) || 'xcode-27' }}
+    steps:
+      - name: Select Studio Xcode
+        if: runner.environment == 'self-hosted'
+        env:
+          XCODE_PATH: ${{ vars.XCODE_PATH || '/Applications/Xcode.app' }}
+        run: |
+          export DEVELOPER_DIR="$XCODE_PATH/Contents/Developer"
+          xcodebuild -version | grep -E '^Xcode 27([.]|$)'
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Fetch shared tooling at the workflow revision
+        env:
+          WORKFLOW_SHA: ${{ inputs.tooling-ref }}
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/core-tooling"
+          git -C "$RUNNER_TEMP/core-tooling" fetch --depth=1 https://github.com/Provenance-Emu/.github.git "$WORKFLOW_SHA"
+          git -C "$RUNNER_TEMP/core-tooling" checkout --detach FETCH_HEAD
+      - name: Build and verify the release archive
+        run: |
+          set -euo pipefail
+          tooling="$RUNNER_TEMP/core-tooling/scripts/core"
+          output="$RUNNER_TEMP/output"
+          python3 "$tooling/build-binary.py" "$PWD" "$output"
+          module=$(jq -r .module engine.json)
+          mkdir "$RUNNER_TEMP/unpacked"
+          ditto -x -k "$output/$module.xcframework.zip" "$RUNNER_TEMP/unpacked"
+          python3 "$tooling/test-binary.py" "$PWD" "$RUNNER_TEMP/unpacked/$module.xcframework"
+          python3 "$tooling/test-swiftpm.py" "$PWD" "$output/$module.xcframework.zip"
+          # The checksum goes in Package.swift before tagging; show it without downloading the artifact.
+          echo "SwiftPM checksum: $(cat "$output/checksum.txt")"
+          echo "SwiftPM checksum for \`$module.xcframework.zip\`: \`$(cat "$output/checksum.txt")\`" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: xcframework
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/output/*.xcframework.zip
+            ${{ runner.temp }}/output/checksum.txt

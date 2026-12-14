@@ -1,0 +1,158 @@
+name: Release static XCFramework
+
+# Publishes the archive the same run's build-core.yml job uploaded. The release commit
+# points Package.swift at that archive and carries the tag; it sits on no branch.
+#
+# With no version it is an automatic release, as a core runs on every merge: it waits
+# `settle-minutes`, releases only if something that ships changed, and takes the next
+# patch version. A newer merge cancels one that is still waiting, so merges in quick
+# succession make one release. A release that is publishing always finishes.
+on:
+  workflow_call:
+    inputs:
+      tooling-ref:
+        required: true
+        type: string
+      version:
+        description: Tag to release (vMAJOR.MINOR.PATCH); empty takes the next patch version
+        required: false
+        type: string
+        default: ''
+      settle-minutes:
+        description: Minutes an automatic release waits for further merges
+        required: false
+        type: number
+        default: 0
+
+permissions:
+  contents: read
+
+jobs:
+  # Builds finish out of order. Only the newest merge may take over the waiting
+  # release, so an older build that finishes late cannot cancel a newer one.
+  newest:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.newest.outputs.release }}
+    steps:
+      - id: newest
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tip=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_REF" | cut -f1)
+          if [[ -n "$REQUESTED" || "$tip" == "$GITHUB_SHA" ]]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Automatic release: $GITHUB_REF_NAME has moved on to $tip; that merge releases this one too" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  plan:
+    needs: newest
+    if: ${{ needs.newest.outputs.release == 'true' }}
+    runs-on: ubuntu-latest
+    # A newer merge takes over an automatic release that is still waiting.
+    concurrency:
+      group: ${{ inputs.version == '' && format('core-auto-{0}', github.repository) || format('core-release-{0}-{1}', github.repository, inputs.version) }}
+      cancel-in-progress: ${{ inputs.version == '' }}
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+    steps:
+      - name: Wait for further merges
+        if: ${{ inputs.version == '' && inputs.settle-minutes > 0 }}
+        env:
+          SETTLE_MINUTES: ${{ inputs.settle-minutes }}
+        run: sleep "$((SETTLE_MINUTES * 60))"
+      - uses: actions/checkout@v6
+        if: ${{ inputs.version == '' }}
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Fetch shared tooling at the workflow revision
+        if: ${{ inputs.version == '' }}
+        env:
+          WORKFLOW_SHA: ${{ inputs.tooling-ref }}
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/core-tooling"
+          git -C "$RUNNER_TEMP/core-tooling" fetch --depth=1 https://github.com/Provenance-Emu/.github.git "$WORKFLOW_SHA"
+          git -C "$RUNNER_TEMP/core-tooling" checkout --detach FETCH_HEAD
+      - id: plan
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$REQUESTED" ]]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          "$RUNNER_TEMP/core-tooling/scripts/core/auto-release.sh" plan "$PWD" HEAD | tee -a "$GITHUB_OUTPUT"
+          sed -n 's/^reason=/Automatic release: /p' "$GITHUB_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: plan
+    if: ${{ needs.plan.outputs.release == 'true' }}
+    # MACOS_RUNNER_LABELS (an org or repo variable, JSON such as
+    # ["self-hosted","macOS","ARM64","studio"]) sends this job to the Studio runner.
+    # Fork pull requests always use the hosted pool: never run untrusted code there.
+    runs-on: ${{ (vars.MACOS_RUNNER_LABELS != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON(vars.MACOS_RUNNER_LABELS) || 'xcode-27' }}
+    # No concurrency group: a group keeps one waiting job and drops the rest, which
+    # would lose a release, and nothing may cancel a job between its tag and its
+    # release. Releases that publish together are told apart by the tag push instead.
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REQUESTED: ${{ inputs.version }}
+    steps:
+      - name: Select Studio Xcode
+        if: runner.environment == 'self-hosted'
+        env:
+          XCODE_PATH: ${{ vars.XCODE_PATH || '/Applications/Xcode.app' }}
+        run: |
+          export DEVELOPER_DIR="$XCODE_PATH/Contents/Developer"
+          xcodebuild -version | grep -E '^Xcode 27([.]|$)'
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v6
+      - name: Fetch shared tooling at the workflow revision
+        env:
+          WORKFLOW_SHA: ${{ inputs.tooling-ref }}
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/core-tooling"
+          git -C "$RUNNER_TEMP/core-tooling" fetch --depth=1 https://github.com/Provenance-Emu/.github.git "$WORKFLOW_SHA"
+          git -C "$RUNNER_TEMP/core-tooling" checkout --detach FETCH_HEAD
+      - uses: actions/download-artifact@v6
+        with:
+          name: xcframework
+          path: ${{ runner.temp }}/output
+      - name: Tag a commit that points at the archive
+        run: |
+          set -euo pipefail
+          tooling="$RUNNER_TEMP/core-tooling/scripts/core"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          source=$(git rev-parse HEAD)
+          # The remote takes a tag once. An automatic release that loses the push to
+          # another release takes the version after it.
+          for _ in 1 2 3 4 5; do
+            tag="${REQUESTED:-$("$tooling/auto-release.sh" next-version "$PWD")}"
+            "$tooling/auto-release.sh" stamp "$PWD" "$GITHUB_REPOSITORY" "$tag" "$RUNNER_TEMP/output"
+            git commit -m "release: $tag" Package.swift
+            git tag "$tag"
+            if git push origin "refs/tags/$tag"; then
+              echo "TAG=$tag" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            [[ -z "$REQUESTED" ]] || break
+            git tag -d "$tag"
+            git reset --hard "$source"
+          done
+          echo "Could not tag $tag" >&2
+          exit 1
+      - name: Publish the immutable release
+        run: |
+          "$RUNNER_TEMP/core-tooling/scripts/core/publish-binary.sh" "$GITHUB_REPOSITORY" "$TAG" "$RUNNER_TEMP/output"
+          echo "Released \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
