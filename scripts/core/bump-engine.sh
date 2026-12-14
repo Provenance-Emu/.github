@@ -23,6 +23,14 @@ git submodule update --init --remote --no-recommend-shallow -- "$engine" >&2
 new="$(git -C "$engine" rev-parse HEAD)"
 git -C "$engine" fetch --quiet --tags origin || true
 describe="$(git -C "$engine" describe --tags --always "$new")"
+# A fork commit that touches only its own CI ships nothing new.
+if [[ "$new" != "$old" ]] && git -C "$engine" cat-file -e "$old^{commit}" 2>/dev/null \
+    && git -C "$engine" diff --quiet "$old" "$new" -- . ':(exclude).github'; then
+    echo "Fork moved to $describe with CI changes only; keeping $old" >&2
+    git submodule update --quiet -- "$engine"
+    new="$old"
+    describe="$(git -C "$engine" describe --tags --always "$old")"
+fi
 if [[ "$new" == "$old" ]]; then
     echo "Engine $engine already at $describe" >&2
     echo "changed=false"
