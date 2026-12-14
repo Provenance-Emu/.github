@@ -6,10 +6,11 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 
 ## Needs attention
 
-### 🔴 Latest CI run failed or needs action (7)
+### 🔴 Latest CI run failed or needs action (8)
 
 | | |
 |---|---|
+| **Core-FCEUX** | [Package XCFramework failed on master](https://github.com/Provenance-Emu/Core-FCEUX/actions/runs/49420157068) |
 | **Core-Gambatte** | [Package XCFramework failed on master](https://github.com/Provenance-Emu/Core-Gambatte/actions/runs/49250955918) |
 | **Core-Mednafen** | [Package XCFramework failed on master](https://github.com/Provenance-Emu/Core-Mednafen/actions/runs/49405060363) |
 | **Core-Mupen64Plus** | [Package XCFramework failed on master](https://github.com/Provenance-Emu/Core-Mupen64Plus/actions/runs/49391965357) |
@@ -30,7 +31,7 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 |---|---|
 | **Atari800** | [Core-Atari800 v0.1.3 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-Atari800/releases/tag/v0.1.3) |
 | **ep128emu** | [Core-ep128emu apple-1.2.13-7746bbc-r3 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-ep128emu/releases/tag/apple-1.2.13-7746bbc-r3) |
-| **FCEU** | [Core-FCEUX v0.1.0 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-FCEUX/releases/tag/v0.1.0) |
+| **FCEU** | [Core-FCEUX v0.1.1 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-FCEUX/releases/tag/v0.1.1) |
 | **Gambatte** | [Core-Gambatte v0.1.1 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-Gambatte/releases/tag/v0.1.1) |
 | **Mednafen** | [Core-Mednafen v0.1.2 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-Mednafen/releases/tag/v0.1.2) |
 | **Mupen64Plus** | [Core-Mupen64Plus v0.1.2 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-Mupen64Plus/releases/tag/v0.1.2) |
@@ -39,7 +40,7 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 | **snes9x** | [Core-SNES9x v0.1.1 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-SNES9x/releases/tag/v0.1.1) |
 | **VisualBoyAdvance-M** | [Core-VisualBoyAdvance v0.1.1 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/releases/tag/v0.1.1) |
 
-### 🟠 Commits not in a release (8)
+### 🟠 Commits not in a release (7)
 
 | | |
 |---|---|
@@ -47,7 +48,6 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 | **Core-Bliss** | [5 commit(s) on provenance-spm since engine-1.0.0](https://github.com/Provenance-Emu/Core-Bliss/compare/engine-1.0.0...provenance-spm) |
 | **Core-CrabEmu** | [5 commit(s) on provenance since engine-1.0.0](https://github.com/Provenance-Emu/Core-CrabEmu/compare/engine-1.0.0...provenance) |
 | **Core-ep128emu** | [3 commit(s) on Provenance since apple-1.2.13-7746bbc-r3](https://github.com/Provenance-Emu/Core-ep128emu/compare/apple-1.2.13-7746bbc-r3...Provenance) |
-| **Core-FCEUX** | [2 commit(s) on master since v0.1.0](https://github.com/Provenance-Emu/Core-FCEUX/compare/v0.1.0...master) |
 | **Core-SNES9x** | [4 commit(s) on master since v0.1.1](https://github.com/Provenance-Emu/Core-SNES9x/compare/v0.1.1...master) |
 | **Core-Stella** | [2 commit(s) on master since v0.1.6](https://github.com/Provenance-Emu/Core-Stella/compare/v0.1.6...master) |
 | **Core-VirtualJaguar** | [128 commit(s) on provenance since 1.0](https://github.com/Provenance-Emu/Core-VirtualJaguar/compare/1.0...provenance) |
@@ -85,7 +85,7 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 | Dolphin | ⚪ source | — | none |
 | emuThree | ⚪ source | — | none |
 | ep128emu | 🔵 source · apple-1.2.13-7746bbc-r3 available | [Core-ep128emu](https://github.com/Provenance-Emu/Core-ep128emu) | [apple-1.2.13-7746bbc-r3](https://github.com/Provenance-Emu/Core-ep128emu/releases/tag/apple-1.2.13-7746bbc-r3) <sub>2026-11-30</sub> |
-| FCEU | 🔵 source · v0.1.0 available | [Core-FCEUX](https://github.com/Provenance-Emu/Core-FCEUX) | [v0.1.0](https://github.com/Provenance-Emu/Core-FCEUX/releases/tag/v0.1.0) <sub>2026-12-14</sub> |
+| FCEU | 🔵 source · v0.1.1 available | [Core-FCEUX](https://github.com/Provenance-Emu/Core-FCEUX) | [v0.1.1](https://github.com/Provenance-Emu/Core-FCEUX/releases/tag/v0.1.1) <sub>2026-12-14</sub> |
 | fmsx | ⚪ source | — | none |
 | Gambatte | 🔵 source · v0.1.1 available | [Core-Gambatte](https://github.com/Provenance-Emu/Core-Gambatte) | [v0.1.1](https://github.com/Provenance-Emu/Core-Gambatte/releases/tag/v0.1.1) <sub>2026-12-14</sub> |
 | Genesis-Plus-GX | ⚪ source | [Core-Gen-Plus-GX](https://github.com/Provenance-Emu/Core-Gen-Plus-GX) | none |
@@ -110,7 +110,7 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e02
 | [Core-Bliss](https://github.com/Provenance-Emu/Core-Bliss) | ✓ | [engine-1.0.0](https://github.com/Provenance-Emu/Core-Bliss/releases/tag/engine-1.0.0) <sub>2026-12-06</sub> | 1 | [5](https://github.com/Provenance-Emu/Core-Bliss/compare/engine-1.0.0...provenance-spm) | 2026-12-07 | 🟢 [Swift package manifest: success](https://github.com/Provenance-Emu/Core-Bliss/actions/runs/47716928343) |
 | [Core-CrabEmu](https://github.com/Provenance-Emu/Core-CrabEmu) | ✓ | [engine-1.0.0](https://github.com/Provenance-Emu/Core-CrabEmu/releases/tag/engine-1.0.0) <sub>2026-12-06</sub> | 1 | [5](https://github.com/Provenance-Emu/Core-CrabEmu/compare/engine-1.0.0...provenance) | 2026-12-07 | 🟢 [Swift package resolution: success](https://github.com/Provenance-Emu/Core-CrabEmu/actions/runs/47824577270) |
 | [Core-ep128emu](https://github.com/Provenance-Emu/Core-ep128emu) | ✓ | [apple-1.2.13-7746bbc-r3](https://github.com/Provenance-Emu/Core-ep128emu/releases/tag/apple-1.2.13-7746bbc-r3) <sub>2026-11-30</sub> | 1 | [3](https://github.com/Provenance-Emu/Core-ep128emu/compare/apple-1.2.13-7746bbc-r3...Provenance) | 2026-12-01 | — |
-| [Core-FCEUX](https://github.com/Provenance-Emu/Core-FCEUX) | ✓ | [v0.1.0](https://github.com/Provenance-Emu/Core-FCEUX/releases/tag/v0.1.0) <sub>2026-12-14</sub> | 1 | [2](https://github.com/Provenance-Emu/Core-FCEUX/compare/v0.1.0...master) | 2026-12-14 | 🟠 [Package XCFramework: queued](https://github.com/Provenance-Emu/Core-FCEUX/actions/runs/49420157068) |
+| [Core-FCEUX](https://github.com/Provenance-Emu/Core-FCEUX) | ✓ | [v0.1.1](https://github.com/Provenance-Emu/Core-FCEUX/releases/tag/v0.1.1) <sub>2026-12-14</sub> | 2 | 0 | 2026-12-14 | 🔴 [Package XCFramework: failure](https://github.com/Provenance-Emu/Core-FCEUX/actions/runs/49420157068) |
 | [Core-Flycast](https://github.com/Provenance-Emu/Core-Flycast) |  | none | 0 | — | 2021-08-18 | — |
 | [Core-Gambatte](https://github.com/Provenance-Emu/Core-Gambatte) | ✓ | [v0.1.1](https://github.com/Provenance-Emu/Core-Gambatte/releases/tag/v0.1.1) <sub>2026-12-14</sub> | 2 | 0 | 2026-12-14 | 🔴 [Package XCFramework: failure](https://github.com/Provenance-Emu/Core-Gambatte/actions/runs/49250955918) |
 | [Core-Gen-Plus-GX](https://github.com/Provenance-Emu/Core-Gen-Plus-GX) | ✓ | none | 0 | — | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-Gen-Plus-GX/actions/runs/49204522637) |
