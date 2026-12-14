@@ -94,10 +94,11 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.release == 'true' }}
     # Trusted runs (pushes, manual runs, pull requests from this repository) go to the
-    # Studio runner: labels ["self-hosted","studio"], or the JSON label list in the org
-    # or repo variable CORE_RUNNER_LABELS (set it to ["xcode-27"] to use the hosted pool).
+    # Hosted xcode-27 pool by default. Set the org or repo variable CORE_RUNNER_LABELS
+    # to a JSON label list, such as ["self-hosted","studio"], once a runner with those
+    # labels is shared with the Core-* repos; a job waits forever for labels no runner has.
     # Fork pull requests always use the hosted pool: never run untrusted code on the Studio.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CORE_RUNNER_LABELS || '["self-hosted","studio"]') || 'xcode-27' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CORE_RUNNER_LABELS || '"xcode-27"') || 'xcode-27' }}
     # No concurrency group: a group keeps one waiting job and drops the rest, which
     # would lose a release, and nothing may cancel a job between its tag and its
     # release. Releases that publish together are told apart by the tag push instead.
