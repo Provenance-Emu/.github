@@ -21,12 +21,12 @@
     "Core-Mednafen", "Core-Mupen64Plus", "Core-PPSSPP", "Core-PicoDrive", "Core-PokeMini",
     "Core-ProSystem", "Core-SNES9x", "Core-Stella", "Core-VirtualJaguar", "Core-VisualBoyAdvance",
     "Core-4DO", "Core-Bliss", "Core-CrabEmu", "Core-Flycast", "Core-JollyCV", "Core-O2EM",
-    "Core-Potator", "Core-UME", "Core-ep128emu", "Core-mGBA", "VecXGL-Core"
+    "Core-Potator", "Core-UME", "Core-ep128emu", "Core-mGBA", "Core-VecXGL"
   ],
   "renamed": {
     "4DO-Core": "Core-4DO", "Bliss-Core": "Core-Bliss", "CrabEmu-Core": "Core-CrabEmu",
     "Flycast-Core": "Core-Flycast", "JollyCV-Core": "Core-JollyCV", "O2EM-Core": "Core-O2EM",
     "Potator-Core": "Core-Potator", "UME-Core": "Core-UME", "ep128emu-core": "Core-ep128emu",
-    "mGBA-Core": "Core-mGBA"
+    "mGBA-Core": "Core-mGBA", "VecXGL-Core": "Core-VecXGL"
   }
 }
