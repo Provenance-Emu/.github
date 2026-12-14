@@ -1,0 +1,86 @@
+name: Bump engine to its fork
+
+# Called from a Core-<Name> repo on a schedule. Moves the engine submodule to the tip
+# of its fork (kept merged with upstream by sync-fork.yml), records the revision in
+# engine.json, pushes that to the default branch, and runs the repo's packaging
+# workflow with the next patch version, which builds, tests and releases it. A push
+# made with the workflow token starts no workflow, so the release is dispatched here.
+# A build that fails releases nothing; the bump stays on the branch for a fix.
+# https://github.com/Provenance-Emu/.github/tree/main/scripts/core
+on:
+  workflow_call:
+    inputs:
+      tooling-ref:
+        required: true
+        type: string
+      package-workflow:
+        description: The repo's packaging workflow, which takes a `version` input
+        required: false
+        type: string
+        default: package.yml
+      release:
+        description: Release the bump (false only pushes it)
+        required: false
+        type: boolean
+        default: true
+    outputs:
+      changed:
+        value: ${{ jobs.bump.outputs.changed }}
+      version:
+        value: ${{ jobs.bump.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      changed: ${{ steps.bump.outputs.changed }}
+      version: ${{ steps.release.outputs.version }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - name: Fetch shared tooling at the workflow revision
+        env:
+          WORKFLOW_SHA: ${{ inputs.tooling-ref }}
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/core-tooling"
+          git -C "$RUNNER_TEMP/core-tooling" fetch --depth=1 https://github.com/Provenance-Emu/.github.git "$WORKFLOW_SHA"
+          git -C "$RUNNER_TEMP/core-tooling" checkout --detach FETCH_HEAD
+      - id: bump
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/core-tooling/scripts/core/bump-engine.sh" "$PWD" | tee -a "$GITHUB_OUTPUT"
+          if grep -qx 'changed=true' "$GITHUB_OUTPUT"; then
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
+      - id: release
+        if: ${{ steps.bump.outputs.changed == 'true' && inputs.release }}
+        env:
+          WORKFLOW: ${{ inputs.package-workflow }}
+        run: |
+          set -euo pipefail
+          version=$("$RUNNER_TEMP/core-tooling/scripts/core/auto-release.sh" next-version "$PWD")
+          gh workflow run "$WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" -f version="$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Summary
+        env:
+          CHANGED: ${{ steps.bump.outputs.changed }}
+          DESCRIBE: ${{ steps.bump.outputs.describe }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          if [[ "$CHANGED" == true ]]; then
+            echo "Engine bumped to \`$DESCRIBE\`; ${VERSION:+release $VERSION dispatched}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Engine already at \`${DESCRIBE:-its vendored copy}\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
