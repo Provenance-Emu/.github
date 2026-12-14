@@ -1,5 +1,5 @@
 {
-  "_comment": "Read by scripts/core/core-dashboard.py. aliases maps a Provenance Cores/<dir> to its engine repo when neither its manifest nor a submodule names it. ignore lists Cores/ entries that are not cores. known_repos is the fallback repo list when the org listing can't be read (local runs with a scoped token).",
+  "_comment": "Read by scripts/core/core-dashboard.py. aliases maps a Provenance Cores/<dir> to its engine repo when neither its manifest nor a submodule names it. ignore lists Cores/ entries that are not cores. known_repos is the fallback repo list when the org listing can't be read (local runs with a scoped token). renamed maps an old repo name, still used by a submodule or release URL in Provenance, to its current Core-* name.",
   "aliases": {
     "Atari800": "Core-Atari800",
     "FCEU": "Core-FCEUX",
@@ -12,7 +12,7 @@
     "ProSystem": "Core-ProSystem",
     "Stella": "Core-Stella",
     "VisualBoyAdvance-M": "Core-VisualBoyAdvance",
-    "mGBA": "mGBA-Core",
+    "mGBA": "Core-mGBA",
     "snes9x": "Core-SNES9x"
   },
   "ignore": ["Debug"],
@@ -20,7 +20,13 @@
     "Core-Atari800", "Core-Beetle-PSX", "Core-FCEUX", "Core-Gambatte", "Core-Gen-Plus-GX",
     "Core-Mednafen", "Core-Mupen64Plus", "Core-PPSSPP", "Core-PicoDrive", "Core-PokeMini",
     "Core-ProSystem", "Core-SNES9x", "Core-Stella", "Core-VirtualJaguar", "Core-VisualBoyAdvance",
-    "4DO-Core", "Bliss-Core", "CrabEmu-Core", "Flycast-Core", "JollyCV-Core", "O2EM-Core",
-    "Potator-Core", "UME-Core", "VecXGL-Core", "ep128emu-core", "mGBA-Core"
-  ]
+    "Core-4DO", "Core-Bliss", "Core-CrabEmu", "Core-Flycast", "Core-JollyCV", "Core-O2EM",
+    "Core-Potator", "Core-UME", "Core-ep128emu", "Core-mGBA", "VecXGL-Core"
+  ],
+  "renamed": {
+    "4DO-Core": "Core-4DO", "Bliss-Core": "Core-Bliss", "CrabEmu-Core": "Core-CrabEmu",
+    "Flycast-Core": "Core-Flycast", "JollyCV-Core": "Core-JollyCV", "O2EM-Core": "Core-O2EM",
+    "Potator-Core": "Core-Potator", "UME-Core": "Core-UME", "ep128emu-core": "Core-ep128emu",
+    "mGBA-Core": "Core-mGBA"
+  }
 }

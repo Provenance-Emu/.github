@@ -210,8 +210,12 @@ def gitlink(provenance: Path, ref: str, path: str) -> str | None:
     return out[2] if len(out) >= 3 and out[0] == "160000" else None
 
 
+RENAMED = {old.lower(): new for old, new in CONFIG.get("renamed", {}).items()}
+
+
 def repo_name(url: str) -> str:
-    return url.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1]
+    name = url.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1]
+    return RENAMED.get(name.lower(), name)
 
 
 def provenance_cores(provenance: Path, ref: str) -> list[Core]:
