@@ -64,12 +64,30 @@ jobs:
           if grep -qx 'changed=true' "$GITHUB_OUTPUT"; then
             git push origin "HEAD:refs/heads/$BRANCH"
           fi
+      # Release when the engine moved, or when an earlier bump never got released (its
+      # dispatch or build failed): the newest release's engine.json revision then differs.
       - id: release
-        if: ${{ steps.bump.outputs.changed == 'true' && inputs.release }}
+        if: ${{ inputs.release }}
         env:
+          CHANGED: ${{ steps.bump.outputs.changed }}
           WORKFLOW: ${{ inputs.package-workflow }}
         run: |
           set -euo pipefail
+          if [[ "$CHANGED" != true ]]; then
+            current=$(jq -r '.revision // empty' engine.json)
+            latest=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
+            released=$([[ -n "$latest" ]] && git show "$latest:engine.json" 2>/dev/null | jq -r '.revision // empty' || true)
+            if [[ -z "$current" || -z "$latest" || "$current" == "$released" ]]; then
+              exit 0
+            fi
+            busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/runs?branch=$BRANCH&per_page=20" \
+              --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+            if [[ "$busy" != 0 ]]; then
+              echo "Engine ${current:0:7} is unreleased but $WORKFLOW is already running" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Engine ${current:0:7} was never released ($latest has ${released:0:7}); releasing it" >> "$GITHUB_STEP_SUMMARY"
+          fi
           version=$("$RUNNER_TEMP/core-tooling/scripts/core/auto-release.sh" next-version "$PWD")
           gh workflow run "$WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" -f version="$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
