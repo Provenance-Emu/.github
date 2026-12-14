@@ -1,0 +1,26 @@
+{
+  "_comment": "Read by scripts/core/core-dashboard.py. aliases maps a Provenance Cores/<dir> to its engine repo when neither its manifest nor a submodule names it. ignore lists Cores/ entries that are not cores. known_repos is the fallback repo list when the org listing can't be read (local runs with a scoped token).",
+  "aliases": {
+    "Atari800": "Core-Atari800",
+    "FCEU": "Core-FCEUX",
+    "Gambatte": "Core-Gambatte",
+    "Genesis-Plus-GX": "Core-Gen-Plus-GX",
+    "Mednafen": "Core-Mednafen",
+    "Mupen64Plus": "Core-Mupen64Plus",
+    "PPSSPP": "Core-PPSSPP",
+    "PicoDrive": "Core-PicoDrive",
+    "ProSystem": "Core-ProSystem",
+    "Stella": "Core-Stella",
+    "VisualBoyAdvance-M": "Core-VisualBoyAdvance",
+    "mGBA": "mGBA-Core",
+    "snes9x": "Core-SNES9x"
+  },
+  "ignore": ["Debug"],
+  "known_repos": [
+    "Core-Atari800", "Core-Beetle-PSX", "Core-FCEUX", "Core-Gambatte", "Core-Gen-Plus-GX",
+    "Core-Mednafen", "Core-Mupen64Plus", "Core-PPSSPP", "Core-PicoDrive", "Core-PokeMini",
+    "Core-ProSystem", "Core-SNES9x", "Core-Stella", "Core-VirtualJaguar", "Core-VisualBoyAdvance",
+    "4DO-Core", "Bliss-Core", "CrabEmu-Core", "Flycast-Core", "JollyCV-Core", "O2EM-Core",
+    "Potator-Core", "UME-Core", "VecXGL-Core", "ep128emu-core", "mGBA-Core"
+  ]
+}
