@@ -301,7 +301,8 @@ class Todo:
 # Needs-attention groups, most urgent first: (heading, tone).
 KINDS = {
     "broken": ("Pinned prebuilt can't be used", "bad"),
-    "ci": ("Latest CI run failed", "bad"),
+    "ci": ("Latest CI run failed or needs action", "bad"),
+    "unverified": ("Pinned repo couldn't be read", "warn"),
     "stale": ("Pin behind the latest release", "warn"),
     "wire": ("Release published but app compiles from source", "info"),
     "unreleased": ("Commits not in a release", "warn"),
@@ -319,8 +320,8 @@ def core_status(core: Core, repo: Repo | None) -> tuple[str, str, list[Todo]]:
     rel_url = f"{repo.url}/releases" if repo else None
     if core.mode == "prebuilt":
         if not repo:
-            return "bad", f"prebuilt {core.pinned} · unverified", todo(
-                "broken", f"pins {core.repo} {core.pinned}, but that repo couldn't be read")
+            return "warn", f"prebuilt {core.pinned} · unverified", todo(
+                "unverified", f"pins {core.repo} {core.pinned}, but that repo couldn't be read")
         release = repo.release(core.pinned)
         if not release:
             return "bad", f"prebuilt {core.pinned} missing → source", todo(
@@ -514,16 +515,17 @@ btn.addEventListener('click',()=>{
 const t=th.closest('table'),b=t.tBodies[0],i=[...th.parentNode.children].indexOf(th),d=th.dataset.d=th.dataset.d==='1'?'-1':'1';
 t.querySelectorAll('th').forEach(o=>o.removeAttribute('aria-sort'));th.setAttribute('aria-sort',d==='1'?'ascending':'descending');
 [...b.rows].sort((x,y)=>{const a=x.cells[i].dataset.v??x.cells[i].textContent.trim(),c=y.cells[i].dataset.v??y.cells[i].textContent.trim();
-return (NUM.test(a)&&NUM.test(c)?Number(a)-Number(c):a.localeCompare(c))*d}).forEach(r=>b.appendChild(r))})});
+return (NUM.test(a)&&NUM.test(c)?Number(a)-Number(c):a.localeCompare(c,undefined,{numeric:true}))*d}).forEach(r=>b.appendChild(r))})});
 """
 
 
 def render_html(m: Model) -> str:
     count = {k: sum(t.kind == k for t in m.todos) for k in KINDS}
-    prebuilt = sum(tone in ("good", "warn") and label.startswith("prebuilt") for _, _, tone, label in m.cores)
+    prebuilt = sum(tone in ("good", "warn") and label.startswith("prebuilt") and "unverified" not in label
+                   for _, _, tone, label in m.cores)
     cards = [("good", prebuilt, f"of {len(m.cores)} cores use a prebuilt"),
              ("info", count["wire"], "releases not wired"),
-             ("bad", count["broken"] + count["ci"], "broken pins / failing CI"),
+             ("bad", count["broken"] + count["ci"], "broken pins / CI failing or blocked"),
              ("warn", count["unreleased"] + count["stale"], "unreleased work / stale pins"),
              ("muted", count["rename"], "repos to rename")]
     groups = []
