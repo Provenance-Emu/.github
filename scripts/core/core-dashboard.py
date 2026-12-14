@@ -493,6 +493,7 @@ justify-content:space-between}.group.bad h3{background:var(--bad-bg);color:var(-
 table{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 th{background:var(--head);font-size:12px;color:var(--muted);font-weight:600;position:sticky;top:0;cursor:pointer}
+.sort{all:unset;cursor:pointer}.sort:focus-visible{outline:2px solid var(--link);border-radius:4px}
 tbody tr:nth-child(even){background:var(--row)}td.num{text-align:right;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
 .pill a{color:inherit}.pill.good{background:var(--good-bg);color:var(--good)}.pill.warn{background:var(--warn-bg);color:var(--warn)}
@@ -507,10 +508,11 @@ document.querySelectorAll('input[data-filter]').forEach(i=>i.addEventListener('i
 const q=i.value.toLowerCase();document.querySelectorAll('#'+i.dataset.filter+' tbody tr').forEach(r=>{
 r.style.display=r.textContent.toLowerCase().includes(q)?'':'none'})}));
 const NUM=/^-?\\d+(\\.\\d+)?$/;
-document.querySelectorAll('th').forEach(th=>{th.tabIndex=0;th.setAttribute('role','button');
-th.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();th.click()}});
-th.addEventListener('click',()=>{
+document.querySelectorAll('th').forEach(th=>{th.scope='col';const btn=document.createElement('button');
+btn.className='sort';btn.textContent=th.textContent;th.textContent='';th.appendChild(btn);
+btn.addEventListener('click',()=>{
 const t=th.closest('table'),b=t.tBodies[0],i=[...th.parentNode.children].indexOf(th),d=th.dataset.d=th.dataset.d==='1'?'-1':'1';
+t.querySelectorAll('th').forEach(o=>o.removeAttribute('aria-sort'));th.setAttribute('aria-sort',d==='1'?'ascending':'descending');
 [...b.rows].sort((x,y)=>{const a=x.cells[i].dataset.v??x.cells[i].textContent.trim(),c=y.cells[i].dataset.v??y.cells[i].textContent.trim();
 return (NUM.test(a)&&NUM.test(c)?Number(a)-Number(c):a.localeCompare(c))*d}).forEach(r=>b.appendChild(r))})});
 """
@@ -537,7 +539,7 @@ def render_html(m: Model) -> str:
         core_rows.append(
             "<tr>"
             f"<td><b>{h(core.dir)}</b></td>"
-            f'<td data-v="{h(tone)}">{pill(tone, label)}</td>'
+            f"<td>{pill(tone, label)}</td>"
             f"<td>{a(repo.name, repo.url) if repo else h(core.repo or '—')}</td>"
             f"<td>{a(rel['tag_name'], rel['html_url']) if rel else '—'} "
             f"<span class=date>{h((rel['published_at'] or '')[:10]) if rel else ''}</span></td>"

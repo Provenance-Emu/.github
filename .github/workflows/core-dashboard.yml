@@ -41,8 +41,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/core/core-dashboard.py --provenance provenance
       - name: Commit and push
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           git add docs/cores.md docs/cores.html
           if git diff --cached --quiet; then
@@ -54,5 +52,14 @@ jobs:
           git commit -m "docs: update the core dashboard"
           git pull --rebase
           git push
-          # A push made with the workflow token may not start a Pages build, so ask for one.
-          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::Pages build request failed"
+      # A push made with the workflow token may not start a Pages build, so ask for one on
+      # every run; a run with no changes then also repairs a build that was missed before.
+      - name: Request a Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in 1 2 3; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" && exit 0
+            sleep $((i * 10))
+          done
+          echo "::error::Pages build request failed"; exit 1
