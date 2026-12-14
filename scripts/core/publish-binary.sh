@@ -43,6 +43,11 @@ trap 'rm -f "$notes"' EXIT
 gh release create "$tag" "$artifact_dir/$asset" "$artifact_dir/checksum.txt" \
     --repo "$repo" --verify-tag --draft --title "$tag" --notes-file "$notes"
 gh release edit "$tag" --repo "$repo" --draft=false
-gh release view "$tag" --repo "$repo" --json isImmutable,assets |
-    jq -e --arg asset "$asset" --arg digest "sha256:$checksum" \
-        '.isImmutable and any(.assets[]; .name == $asset and .digest == $digest)' >/dev/null
+release=$(gh release view "$tag" --repo "$repo" --json isImmutable,assets)
+if ! jq -e '.isImmutable' <<<"$release" >/dev/null; then
+    echo "::error::$tag was published but is not immutable: turn on immutable releases in https://github.com/$repo/settings (General > Releases). This release stays mutable; the next one will be immutable." >&2
+    exit 1
+fi
+jq -e --arg asset "$asset" --arg digest "sha256:$checksum" \
+    'any(.assets[]; .name == $asset and .digest == $digest)' <<<"$release" >/dev/null ||
+    { echo "::error::$tag is missing $asset with digest sha256:$checksum" >&2; exit 1; }
