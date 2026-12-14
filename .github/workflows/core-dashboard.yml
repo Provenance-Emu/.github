@@ -1,6 +1,6 @@
 name: Core dashboard
 
-# Regenerates docs/cores.md: how Provenance develop gets each core (Core-* SwiftPM
+# Regenerates docs/cores.md and docs/cores.html (served by Pages; .nojekyll keeps it as is): how Provenance develop gets each core (Core-* SwiftPM
 # release or in-repo source), every engine repo's releases, commits not yet
 # released, and its latest CI run. Commits only when the page changes.
 on:
@@ -38,13 +38,13 @@ jobs:
         run: python3 scripts/core/core-dashboard.py --provenance provenance
       - name: Commit and push
         run: |
-          if git diff --quiet docs/cores.md && git ls-files --error-unmatch docs/cores.md >/dev/null 2>&1; then
+          git add docs/cores.md docs/cores.html
+          if git diff --cached --quiet; then
             echo "No changes"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/cores.md
           git commit -m "docs: update the core dashboard"
           git pull --rebase
           git push

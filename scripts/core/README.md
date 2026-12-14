@@ -14,7 +14,7 @@ Moved here from Core-Stella on 2026-12-14.
 
 ## Dashboard
 
-`core-dashboard.py` writes [`docs/cores.md`](../../docs/cores.md): for each
+`core-dashboard.py` writes [`docs/cores.md`](../../docs/cores.md) and a styled `docs/cores.html` (served by Pages at provenance-emu.com/.github/; `.nojekyll` keeps Jekyll from replacing it with the rendered Markdown): for each
 `Cores/<dir>` on Provenance `develop`, whether the app links a Core-* release
 (and which) or compiles the engine, plus every engine repo's latest release,
 commits since it, and latest CI run, with a "Needs attention" list on top. The
