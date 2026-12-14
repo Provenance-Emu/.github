@@ -35,8 +35,10 @@ def main():
         settings = "cSettings" if smoke.suffix in {".c", ".m"} else "cxxSettings"
         # A C++ consumer includes the headers rather than importing the module, so the module
         # map's `link` lines never apply and it names the libraries itself, as Provenance does.
-        cplusplus = "cplusplus" in config.get("module_requires", [])
-        linked = ", ".join(f".linkedLibrary({swift_string(lib)})" for lib in config["link"]) if cplusplus else ""
+        # A C consumer that #includes the headers (rather than importing the module)
+        # misses the autolink too, so name the libraries and frameworks every time.
+        linked = ", ".join([f".linkedLibrary({swift_string(lib)})" for lib in config["link"]] +
+                           [f".linkedFramework({swift_string(fw)})" for fw in config.get("link_frameworks", [])])
         (root / "Package.swift").write_text(f"""// swift-tools-version:6.0
 import PackageDescription
 let package = Package(

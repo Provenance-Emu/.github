@@ -46,6 +46,7 @@ def main():
                     "xcrun", "--sdk", sdk, "clang", "-target", target, "-isysroot", sysroot,
                     "-fmodules", f"-fmodules-cache-path={scratch}/modules", "-I", headers,
                     *config.get("smoke_flags", []), "-g0", root / config.get("smoke", "smoke/main.m"), library, *(f"-l{lib}" for lib in config["link"]),
+                    *(arg for fw in config.get("link_frameworks", []) for arg in ("-framework", fw)),
                     "-o", binary,
                 )
                 # The smoke consumer is built without -g, so these line records must come from the archive.
