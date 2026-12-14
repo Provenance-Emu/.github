@@ -23,8 +23,12 @@ branch="$(git rev-parse --abbrev-ref HEAD)"
 git remote remove upstream 2>/dev/null || true
 git remote add upstream "https://github.com/$upstream.git"
 # Upstream tags go under refs/tags without overwriting any the fork already has.
-git fetch --quiet upstream "+refs/heads/$upstream_branch:refs/upstream/$upstream_branch" 'refs/tags/*:refs/tags/*' 2>&1 \
-    | grep -v 'would clobber existing tag' || true
+# Only branch mode needs the branch; diagnostics go to stderr, as stdout is the step output.
+refspecs=('refs/tags/*:refs/tags/*')
+[[ "$mode" != branch ]] || refspecs+=("+refs/heads/$upstream_branch:refs/upstream/$upstream_branch")
+git fetch --quiet upstream "${refspecs[@]}" 2>&1 | grep -v 'would clobber existing tag' >&2 || true
+git config user.name "github-actions[bot]"
+git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
 case "$mode" in
 tags)
@@ -48,8 +52,6 @@ changed=false
 if git merge-base --is-ancestor "$target" HEAD; then
     echo "Up to date with upstream $label" >&2
 else
-    git config user.name "github-actions[bot]"
-    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
     if ! git merge --no-ff --no-commit "$target" >&2; then
         echo "Merge stopped; checking whether only upstream workflows conflict" >&2
     fi
