@@ -183,6 +183,7 @@ class Core:
     revision: str | None = None
     submodule_sha: str | None = None
     note: str = ""
+    vendored: bool = False  # engine source lives in Provenance itself, not in a submodule
 
 
 def git(provenance: Path, *args: str) -> str:
@@ -244,9 +245,13 @@ def provenance_cores(provenance: Path, ref: str) -> list[Core]:
             or CONFIG["aliases"].get(name)
         if release := RELEASE.search(manifest):
             sub = f"{path}/{release['submodule']}"
+            sha = gitlink(provenance, ref, sub)
+            # Vendored engines (ProSystem, Gambatte) keep the source in a plain directory;
+            # their revision is the Core-* repo commit, so there's no submodule to compare.
+            vendored = not sha and bool(git(provenance, "ls-tree", "-d", ref, "--", sub).strip())
             cores.append(Core(name, "prebuilt", release["package"],
                               pinned=".".join(release[k] for k in ("major", "minor", "patch")),
-                              revision=release["revision"], submodule_sha=gitlink(provenance, ref, sub)))
+                              revision=release["revision"], submodule_sha=sha, vendored=vendored))
         elif archive := ARCHIVE.search(manifest):
             cores.append(Core(name, "archive", alias, pinned=archive["tag"],
                               note=f"in-repo archive release {archive['tag']}"))
@@ -333,10 +338,12 @@ def core_status(core: Core, repo: Repo | None) -> tuple[str, str, list[Todo]]:
         if not has_binary(release):
             return "bad", f"prebuilt {core.pinned} · no binary", todo(
                 "broken", f"{core.repo} {core.pinned} has no XCFramework zip attached", release["html_url"])
-        if not core.submodule_sha:
+        if core.vendored:
+            pass  # nothing to compare: the pin is the vendored engine's release
+        elif not core.submodule_sha:
             return "bad", f"prebuilt {core.pinned} · submodule not found", todo(
                 "broken", f"the engine submodule the manifest names isn't a submodule on develop")
-        if core.submodule_sha != core.revision:
+        elif core.submodule_sha != core.revision:
             return "bad", f"prebuilt {core.pinned} · submodule moved → source", todo(
                 "broken", f"engine submodule is at {core.submodule_sha[:7]}, {core.pinned} was built from "
                           f"{core.revision[:7]}; builds fall back to source. Release and repin.")
