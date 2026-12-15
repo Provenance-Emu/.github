@@ -11,7 +11,9 @@
     "PicoDrive": "Core-PicoDrive",
     "ProSystem": "Core-ProSystem",
     "Stella": "Core-Stella",
+    "TGBDual": "Core-TGBDual",
     "VisualBoyAdvance-M": "Core-VisualBoyAdvance",
+    "fmsx": "Core-fMSX",
     "mGBA": "Core-mGBA",
     "snes9x": "Core-SNES9x"
   },
@@ -21,7 +23,8 @@
     "Core-Mednafen", "Core-Mupen64Plus", "Core-PPSSPP", "Core-PicoDrive", "Core-PokeMini",
     "Core-ProSystem", "Core-SNES9x", "Core-Stella", "Core-VirtualJaguar", "Core-VisualBoyAdvance",
     "Core-4DO", "Core-Bliss", "Core-CrabEmu", "Core-Flycast", "Core-JollyCV", "Core-O2EM",
-    "Core-Potator", "Core-UME", "Core-ep128emu", "Core-mGBA", "Core-VecXGL"
+    "Core-Potator", "Core-UME", "Core-ep128emu", "Core-mGBA", "Core-VecXGL",
+    "Core-TGBDual", "Core-fMSX"
   ],
   "renamed": {
     "4DO-Core": "Core-4DO", "Bliss-Core": "Core-Bliss", "CrabEmu-Core": "Core-CrabEmu",
