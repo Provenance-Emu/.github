@@ -41,6 +41,13 @@ RELEASE = re.compile(
     r'revision:\s*"(?P<revision>[0-9a-f]{40})",\s*'
     r'submodule:\s*"(?P<submodule>[^"]+)"\s*\)')
 ARCHIVE = re.compile(r'let engineRelease = "(?P<tag>[^"]+)"')
+# A core can also take its prebuilt straight from the engine repo, with no engineRelease:
+# an exact .package pin on a Core-* repo (Atari800), or a .binaryTarget that downloads a
+# release's XCFramework zip (ep128emu).
+DIRECT = re.compile(r'\.package\(\s*url:\s*"https://github\.com/Provenance-Emu/(?P<repo>[A-Za-z0-9._-]+?)(?:\.git)?"'
+                    r'\s*,\s*exact:\s*"(?P<version>\d+\.\d+\.\d+)"')
+BINARY = re.compile(r'url:\s*"https://github\.com/Provenance-Emu/(?P<repo>[A-Za-z0-9._-]+)/releases/download/'
+                    r'(?P<tag>[^/"]+)/[^"]+\.xcframework\.zip"')
 REPO_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
 SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 
@@ -235,7 +242,7 @@ def provenance_cores(provenance: Path, ref: str) -> list[Core]:
             continue
         try:
             manifest = git(provenance, "show", f"{ref}:{path}/Package.swift")
-            manifest = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", manifest, flags=re.S))
+            manifest = re.sub(r"(?<!:)//[^\n]*", "", re.sub(r"/\*.*?\*/", "", manifest, flags=re.S))
         except subprocess.CalledProcessError:
             manifest = ""
         # A core's engine repo: a Core-*/*-Core submodule inside the core, else an alias.
@@ -252,6 +259,11 @@ def provenance_cores(provenance: Path, ref: str) -> list[Core]:
             cores.append(Core(name, "prebuilt", release["package"],
                               pinned=".".join(release[k] for k in ("major", "minor", "patch")),
                               revision=release["revision"], submodule_sha=sha, vendored=vendored))
+        elif (direct := DIRECT.search(manifest)) and is_core_repo(direct["repo"]):
+            # No submodule revision to compare: the pin is the engine release itself.
+            cores.append(Core(name, "prebuilt", direct["repo"], pinned=direct["version"], vendored=True))
+        elif (binary := BINARY.search(manifest)) and is_core_repo(binary["repo"]):
+            cores.append(Core(name, "prebuilt", binary["repo"], pinned=binary["tag"], vendored=True))
         elif archive := ARCHIVE.search(manifest):
             cores.append(Core(name, "archive", alias, pinned=archive["tag"],
                               note=f"in-repo archive release {archive['tag']}"))
@@ -347,7 +359,7 @@ def core_status(core: Core, repo: Repo | None) -> tuple[str, str, list[Todo]]:
             return "bad", f"prebuilt {core.pinned} · submodule moved → source", todo(
                 "broken", f"engine submodule is at {core.submodule_sha[:7]}, {core.pinned} was built from "
                           f"{core.revision[:7]}; builds fall back to source. Release and repin.")
-        if latest and semver(latest) and semver(latest) > semver(core.pinned):
+        if latest and semver(latest) and semver(core.pinned) and semver(latest) > semver(core.pinned):
             return "warn", f"prebuilt {core.pinned} (latest {latest})", todo(
                 "stale", f"pins {core.pinned}; {repo.name} has {latest}", repo.latest["html_url"])
         return "good", f"prebuilt {core.pinned}", []
