@@ -12,13 +12,12 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/698
 |---|---|
 | **fmsx** | [Core-fMSX v0.1.0 is out; wire the prebuilt](https://github.com/Provenance-Emu/Core-fMSX/releases/tag/v0.1.0) |
 
-### 🟠 Commits not in a release (4)
+### 🟠 Commits not in a release (3)
 
 | | |
 |---|---|
-| **Core-4DO** | [1 commit(s) on provenance since engine-1.0.1](https://github.com/Provenance-Emu/Core-4DO/compare/engine-1.0.1...provenance) |
-| **Core-Bliss** | [1 commit(s) on provenance-spm since engine-1.0.1](https://github.com/Provenance-Emu/Core-Bliss/compare/engine-1.0.1...provenance-spm) |
-| **Core-CrabEmu** | [1 commit(s) on provenance since engine-1.0.1](https://github.com/Provenance-Emu/Core-CrabEmu/compare/engine-1.0.1...provenance) |
+| **Core-4DO** | [2 commit(s) on provenance since engine-1.0.1](https://github.com/Provenance-Emu/Core-4DO/compare/engine-1.0.1...provenance) |
+| **Core-Bliss** | [2 commit(s) on provenance-spm since engine-1.0.1](https://github.com/Provenance-Emu/Core-Bliss/compare/engine-1.0.1...provenance-spm) |
 | **Core-VirtualJaguar** | [3 commit(s) on provenance since engine-1.0.2](https://github.com/Provenance-Emu/Core-VirtualJaguar/compare/engine-1.0.2...provenance) |
 
 ### ⚪ No release yet (8)
@@ -42,7 +41,7 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/698
 | Atari800 | 🟢 prebuilt 0.1.3 | [Core-Atari800](https://github.com/Provenance-Emu/Core-Atari800) | [v0.1.3](https://github.com/Provenance-Emu/Core-Atari800/releases/tag/v0.1.3) <sub>2026-12-07</sub> |
 | Azahar | ⚪ source | — | none |
 | Bliss | ⚪ submodule @ 37679cf | [Core-Bliss](https://github.com/Provenance-Emu/Core-Bliss) | [engine-1.0.1](https://github.com/Provenance-Emu/Core-Bliss/releases/tag/engine-1.0.1) <sub>2026-12-20</sub> |
-| CrabEMU | ⚪ submodule @ 4eca47e | [Core-CrabEmu](https://github.com/Provenance-Emu/Core-CrabEmu) | [engine-1.0.1](https://github.com/Provenance-Emu/Core-CrabEmu/releases/tag/engine-1.0.1) <sub>2026-12-20</sub> |
+| CrabEMU | ⚪ submodule @ 4eca47e | [Core-CrabEmu](https://github.com/Provenance-Emu/Core-CrabEmu) | [engine-1.0.2](https://github.com/Provenance-Emu/Core-CrabEmu/releases/tag/engine-1.0.2) <sub>2026-12-24</sub> |
 | Dolphin | ⚪ source | — | none |
 | emuThree | ⚪ source | — | none |
 | ep128emu | 🟢 prebuilt apple-1.2.13-7746bbc-r4 | [Core-ep128emu](https://github.com/Provenance-Emu/Core-ep128emu) | [apple-1.2.13-7746bbc-r4](https://github.com/Provenance-Emu/Core-ep128emu/releases/tag/apple-1.2.13-7746bbc-r4) <sub>2026-12-20</sub> |
@@ -65,11 +64,11 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/698
 
 | Repo | In app | Latest release | Releases | Unreleased | Last commit | Latest CI run |
 |---|---|---|---|---|---|---|
-| [Core-4DO](https://github.com/Provenance-Emu/Core-4DO) | ✓ | [engine-1.0.1](https://github.com/Provenance-Emu/Core-4DO/releases/tag/engine-1.0.1) <sub>2026-12-20</sub> | 2 | [1](https://github.com/Provenance-Emu/Core-4DO/compare/engine-1.0.1...provenance) | 2026-12-20 | 🟢 [Release FreeDO engine: success](https://github.com/Provenance-Emu/Core-4DO/actions/runs/50560956503) |
+| [Core-4DO](https://github.com/Provenance-Emu/Core-4DO) | ✓ | [engine-1.0.1](https://github.com/Provenance-Emu/Core-4DO/releases/tag/engine-1.0.1) <sub>2026-12-20</sub> | 2 | [2](https://github.com/Provenance-Emu/Core-4DO/compare/engine-1.0.1...provenance) | 2026-12-24 | 🟢 [Swift package manifest: success](https://github.com/Provenance-Emu/Core-4DO/actions/runs/51600367726) |
 | [Core-Atari800](https://github.com/Provenance-Emu/Core-Atari800) | ✓ | [v0.1.3](https://github.com/Provenance-Emu/Core-Atari800/releases/tag/v0.1.3) <sub>2026-12-07</sub> | 4 | 0 | 2026-12-07 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-Atari800/actions/runs/47845587791) |
 | [Core-Beetle-PSX](https://github.com/Provenance-Emu/Core-Beetle-PSX) |  | none | 0 | — | 2018-10-30 | — |
-| [Core-Bliss](https://github.com/Provenance-Emu/Core-Bliss) | ✓ | [engine-1.0.1](https://github.com/Provenance-Emu/Core-Bliss/releases/tag/engine-1.0.1) <sub>2026-12-20</sub> | 2 | [1](https://github.com/Provenance-Emu/Core-Bliss/compare/engine-1.0.1...provenance-spm) | 2026-12-20 | 🟢 [Release Bliss engine: success](https://github.com/Provenance-Emu/Core-Bliss/actions/runs/50560957698) |
-| [Core-CrabEmu](https://github.com/Provenance-Emu/Core-CrabEmu) | ✓ | [engine-1.0.1](https://github.com/Provenance-Emu/Core-CrabEmu/releases/tag/engine-1.0.1) <sub>2026-12-20</sub> | 2 | [1](https://github.com/Provenance-Emu/Core-CrabEmu/compare/engine-1.0.1...provenance) | 2026-12-20 | 🟢 [Release CrabEmu engine: success](https://github.com/Provenance-Emu/Core-CrabEmu/actions/runs/50560957588) |
+| [Core-Bliss](https://github.com/Provenance-Emu/Core-Bliss) | ✓ | [engine-1.0.1](https://github.com/Provenance-Emu/Core-Bliss/releases/tag/engine-1.0.1) <sub>2026-12-20</sub> | 2 | [2](https://github.com/Provenance-Emu/Core-Bliss/compare/engine-1.0.1...provenance-spm) | 2026-12-24 | 🟢 [Swift package manifest: success](https://github.com/Provenance-Emu/Core-Bliss/actions/runs/51610443102) |
+| [Core-CrabEmu](https://github.com/Provenance-Emu/Core-CrabEmu) | ✓ | [engine-1.0.2](https://github.com/Provenance-Emu/Core-CrabEmu/releases/tag/engine-1.0.2) <sub>2026-12-24</sub> | 3 | 0 | 2026-12-24 | 🟢 [Release CrabEmu engine: success](https://github.com/Provenance-Emu/Core-CrabEmu/actions/runs/51620859040) |
 | [Core-ep128emu](https://github.com/Provenance-Emu/Core-ep128emu) | ✓ | [apple-1.2.13-7746bbc-r4](https://github.com/Provenance-Emu/Core-ep128emu/releases/tag/apple-1.2.13-7746bbc-r4) <sub>2026-12-20</sub> | 2 | 0 | 2026-12-20 | — |
 | [Core-FCEUX](https://github.com/Provenance-Emu/Core-FCEUX) | ✓ | [v0.1.2](https://github.com/Provenance-Emu/Core-FCEUX/releases/tag/v0.1.2) <sub>2026-12-15</sub> | 3 | 0 | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-FCEUX/actions/runs/49461855210) |
 | [Core-Flycast](https://github.com/Provenance-Emu/Core-Flycast) |  | none | 0 | — | 2021-08-18 | — |
@@ -86,10 +85,10 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/698
 | [Core-Potator](https://github.com/Provenance-Emu/Core-Potator) |  | none | 0 | — | 2021-02-20 | — |
 | [Core-PPSSPP](https://github.com/Provenance-Emu/Core-PPSSPP) | ✓ | [v0.1.3](https://github.com/Provenance-Emu/Core-PPSSPP/releases/tag/v0.1.3) <sub>2026-12-20</sub> | 4 | 0 | 2026-12-20 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-PPSSPP/actions/runs/50560956873) |
 | [Core-ProSystem](https://github.com/Provenance-Emu/Core-ProSystem) | ✓ | [v0.1.1](https://github.com/Provenance-Emu/Core-ProSystem/releases/tag/v0.1.1) <sub>2026-12-15</sub> | 2 | 0 | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-ProSystem/actions/runs/49461867130) |
-| [Core-SNES9x](https://github.com/Provenance-Emu/Core-SNES9x) | ✓ | [v0.1.2](https://github.com/Provenance-Emu/Core-SNES9x/releases/tag/v0.1.2) <sub>2026-12-15</sub> | 3 | 0 | 2026-12-14 | 🟢 [Engine sync: success](https://github.com/Provenance-Emu/Core-SNES9x/actions/runs/51373772453) |
+| [Core-SNES9x](https://github.com/Provenance-Emu/Core-SNES9x) | ✓ | [v0.1.2](https://github.com/Provenance-Emu/Core-SNES9x/releases/tag/v0.1.2) <sub>2026-12-15</sub> | 3 | 0 | 2026-12-14 | 🟢 [Engine sync: success](https://github.com/Provenance-Emu/Core-SNES9x/actions/runs/51617541938) |
 | [Core-Stella](https://github.com/Provenance-Emu/Core-Stella) | ✓ | [v0.1.7](https://github.com/Provenance-Emu/Core-Stella/releases/tag/v0.1.7) <sub>2026-12-15</sub> | 8 | 0 | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-Stella/actions/runs/49484690572) |
 | [Core-TGBDual](https://github.com/Provenance-Emu/Core-TGBDual) | ✓ | [v0.1.1](https://github.com/Provenance-Emu/Core-TGBDual/releases/tag/v0.1.1) <sub>2026-12-16</sub> | 2 | 0 | 2026-12-16 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-TGBDual/actions/runs/49700494620) |
 | [Core-UME](https://github.com/Provenance-Emu/Core-UME) |  | none | 0 | — | 2022-12-16 | — |
 | [Core-VecXGL](https://github.com/Provenance-Emu/Core-VecXGL) |  | none | 0 | — | 2022-07-11 | — |
-| [Core-VirtualJaguar](https://github.com/Provenance-Emu/Core-VirtualJaguar) |  | [engine-1.0.2](https://github.com/Provenance-Emu/Core-VirtualJaguar/releases/tag/engine-1.0.2) <sub>2026-12-20</sub> | 4 | [3](https://github.com/Provenance-Emu/Core-VirtualJaguar/compare/engine-1.0.2...provenance) | 2026-12-24 | 🟢 [Upstream sync: success](https://github.com/Provenance-Emu/Core-VirtualJaguar/actions/runs/51490889570) |
+| [Core-VirtualJaguar](https://github.com/Provenance-Emu/Core-VirtualJaguar) |  | [engine-1.0.2](https://github.com/Provenance-Emu/Core-VirtualJaguar/releases/tag/engine-1.0.2) <sub>2026-12-20</sub> | 4 | [3](https://github.com/Provenance-Emu/Core-VirtualJaguar/compare/engine-1.0.2...provenance) | 2026-12-24 | 🟢 [Upstream sync: success](https://github.com/Provenance-Emu/Core-VirtualJaguar/actions/runs/51611206930) |
 | [Core-VisualBoyAdvance](https://github.com/Provenance-Emu/Core-VisualBoyAdvance) | ✓ | [v0.1.2](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/releases/tag/v0.1.2) <sub>2026-12-15</sub> | 3 | 0 | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/actions/runs/49422171704) |
