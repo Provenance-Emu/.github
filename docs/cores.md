@@ -6,6 +6,12 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e7d
 
 ## Needs attention
 
+### 🟠 Pin behind the latest release (1)
+
+| | |
+|---|---|
+| **PicoDrive** | [pins 0.1.2; Core-PicoDrive has v0.1.3](https://github.com/Provenance-Emu/Core-PicoDrive/releases/tag/v0.1.3) |
+
 ### 🔵 Release published but app compiles from source (1)
 
 | | |
@@ -53,7 +59,7 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e7d
 | Mednafen | 🟢 prebuilt 0.1.3 | [Core-Mednafen](https://github.com/Provenance-Emu/Core-Mednafen) | [v0.1.3](https://github.com/Provenance-Emu/Core-Mednafen/releases/tag/v0.1.3) <sub>2026-12-15</sub> |
 | mGBA | 🟢 prebuilt 0.9.0 | [Core-mGBA](https://github.com/Provenance-Emu/Core-mGBA) | [v0.9.0](https://github.com/Provenance-Emu/Core-mGBA/releases/tag/v0.9.0) <sub>2026-12-15</sub> |
 | Mupen64Plus | 🟢 prebuilt 0.1.3 | [Core-Mupen64Plus](https://github.com/Provenance-Emu/Core-Mupen64Plus) | [v0.1.3](https://github.com/Provenance-Emu/Core-Mupen64Plus/releases/tag/v0.1.3) <sub>2026-12-15</sub> |
-| PicoDrive | 🟢 prebuilt 0.1.2 | [Core-PicoDrive](https://github.com/Provenance-Emu/Core-PicoDrive) | [v0.1.2](https://github.com/Provenance-Emu/Core-PicoDrive/releases/tag/v0.1.2) <sub>2026-12-15</sub> |
+| PicoDrive | 🟠 prebuilt 0.1.2 (latest v0.1.3) | [Core-PicoDrive](https://github.com/Provenance-Emu/Core-PicoDrive) | [v0.1.3](https://github.com/Provenance-Emu/Core-PicoDrive/releases/tag/v0.1.3) <sub>2026-12-25</sub> |
 | PPSSPP | 🟢 prebuilt 0.1.3 | [Core-PPSSPP](https://github.com/Provenance-Emu/Core-PPSSPP) | [v0.1.3](https://github.com/Provenance-Emu/Core-PPSSPP/releases/tag/v0.1.3) <sub>2026-12-20</sub> |
 | ProSystem | 🟢 prebuilt 0.1.1 | [Core-ProSystem](https://github.com/Provenance-Emu/Core-ProSystem) | [v0.1.1](https://github.com/Provenance-Emu/Core-ProSystem/releases/tag/v0.1.1) <sub>2026-12-15</sub> |
 | snes9x | 🟢 prebuilt 0.1.2 | [Core-SNES9x](https://github.com/Provenance-Emu/Core-SNES9x) | [v0.1.2](https://github.com/Provenance-Emu/Core-SNES9x/releases/tag/v0.1.2) <sub>2026-12-15</sub> |
@@ -81,15 +87,15 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/e7d
 | [Core-mGBA](https://github.com/Provenance-Emu/Core-mGBA) | ✓ | [v0.9.0](https://github.com/Provenance-Emu/Core-mGBA/releases/tag/v0.9.0) <sub>2026-12-15</sub> | 1 | 0 | 2026-12-15 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-mGBA/actions/runs/49495760525) |
 | [Core-Mupen64Plus](https://github.com/Provenance-Emu/Core-Mupen64Plus) | ✓ | [v0.1.3](https://github.com/Provenance-Emu/Core-Mupen64Plus/releases/tag/v0.1.3) <sub>2026-12-15</sub> | 4 | 0 | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-Mupen64Plus/actions/runs/49461861339) |
 | [Core-O2EM](https://github.com/Provenance-Emu/Core-O2EM) |  | none | 0 | — | 2024-05-12 | — |
-| [Core-PicoDrive](https://github.com/Provenance-Emu/Core-PicoDrive) | ✓ | [v0.1.2](https://github.com/Provenance-Emu/Core-PicoDrive/releases/tag/v0.1.2) <sub>2026-12-15</sub> | 3 | 0 | 2026-12-15 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-PicoDrive/actions/runs/49439601480) |
+| [Core-PicoDrive](https://github.com/Provenance-Emu/Core-PicoDrive) | ✓ | [v0.1.3](https://github.com/Provenance-Emu/Core-PicoDrive/releases/tag/v0.1.3) <sub>2026-12-25</sub> | 4 | 0 | 2026-12-25 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-PicoDrive/actions/runs/51807204184) |
 | [Core-PokeMini](https://github.com/Provenance-Emu/Core-PokeMini) |  | none | 0 | — | 2018-03-22 | — |
 | [Core-Potator](https://github.com/Provenance-Emu/Core-Potator) |  | none | 0 | — | 2021-02-20 | — |
 | [Core-PPSSPP](https://github.com/Provenance-Emu/Core-PPSSPP) | ✓ | [v0.1.3](https://github.com/Provenance-Emu/Core-PPSSPP/releases/tag/v0.1.3) <sub>2026-12-20</sub> | 4 | 0 | 2026-12-20 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-PPSSPP/actions/runs/50560956873) |
 | [Core-ProSystem](https://github.com/Provenance-Emu/Core-ProSystem) | ✓ | [v0.1.1](https://github.com/Provenance-Emu/Core-ProSystem/releases/tag/v0.1.1) <sub>2026-12-15</sub> | 2 | 0 | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-ProSystem/actions/runs/49461867130) |
-| [Core-SNES9x](https://github.com/Provenance-Emu/Core-SNES9x) | ✓ | [v0.1.2](https://github.com/Provenance-Emu/Core-SNES9x/releases/tag/v0.1.2) <sub>2026-12-15</sub> | 3 | 0 | 2026-12-14 | 🟢 [Engine sync: success](https://github.com/Provenance-Emu/Core-SNES9x/actions/runs/51617541938) |
+| [Core-SNES9x](https://github.com/Provenance-Emu/Core-SNES9x) | ✓ | [v0.1.2](https://github.com/Provenance-Emu/Core-SNES9x/releases/tag/v0.1.2) <sub>2026-12-15</sub> | 3 | 0 | 2026-12-14 | 🟢 [Engine sync: success](https://github.com/Provenance-Emu/Core-SNES9x/actions/runs/51809423748) |
 | [Core-Stella](https://github.com/Provenance-Emu/Core-Stella) | ✓ | [v0.1.7](https://github.com/Provenance-Emu/Core-Stella/releases/tag/v0.1.7) <sub>2026-12-15</sub> | 8 | 0 | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-Stella/actions/runs/49484690572) |
 | [Core-TGBDual](https://github.com/Provenance-Emu/Core-TGBDual) | ✓ | [v0.1.1](https://github.com/Provenance-Emu/Core-TGBDual/releases/tag/v0.1.1) <sub>2026-12-16</sub> | 2 | 0 | 2026-12-16 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-TGBDual/actions/runs/49700494620) |
 | [Core-UME](https://github.com/Provenance-Emu/Core-UME) |  | none | 0 | — | 2022-12-16 | — |
 | [Core-VecXGL](https://github.com/Provenance-Emu/Core-VecXGL) |  | none | 0 | — | 2022-07-11 | — |
-| [Core-VirtualJaguar](https://github.com/Provenance-Emu/Core-VirtualJaguar) |  | [engine-1.0.2](https://github.com/Provenance-Emu/Core-VirtualJaguar/releases/tag/engine-1.0.2) <sub>2026-12-20</sub> | 4 | [3](https://github.com/Provenance-Emu/Core-VirtualJaguar/compare/engine-1.0.2...provenance) | 2026-12-24 | 🟢 [Upstream sync: success](https://github.com/Provenance-Emu/Core-VirtualJaguar/actions/runs/51611206930) |
+| [Core-VirtualJaguar](https://github.com/Provenance-Emu/Core-VirtualJaguar) |  | [engine-1.0.2](https://github.com/Provenance-Emu/Core-VirtualJaguar/releases/tag/engine-1.0.2) <sub>2026-12-20</sub> | 4 | [3](https://github.com/Provenance-Emu/Core-VirtualJaguar/compare/engine-1.0.2...provenance) | 2026-12-24 | 🟢 [Upstream sync: success](https://github.com/Provenance-Emu/Core-VirtualJaguar/actions/runs/51805152790) |
 | [Core-VisualBoyAdvance](https://github.com/Provenance-Emu/Core-VisualBoyAdvance) | ✓ | [v0.1.2](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/releases/tag/v0.1.2) <sub>2026-12-15</sub> | 3 | 0 | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-VisualBoyAdvance/actions/runs/49422171704) |
