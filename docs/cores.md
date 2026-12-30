@@ -6,10 +6,11 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/bc3
 
 ## Needs attention
 
-### 🔴 Latest CI run failed or needs action (1)
+### 🔴 Latest CI run failed or needs action (2)
 
 | | |
 |---|---|
+| **Core-Bliss** | [Release Bliss engine failed on provenance-spm](https://github.com/Provenance-Emu/Core-Bliss/actions/runs/52277668630) |
 | **Core-CrabEmu** | [Swift package resolution failed on provenance](https://github.com/Provenance-Emu/Core-CrabEmu/actions/runs/52445147107) |
 
 ### 🔵 Release published but app compiles from source (1)
@@ -115,7 +116,7 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/bc3
 | [Core-4DO](https://github.com/Provenance-Emu/Core-4DO) | ✓ | [engine-1.0.4](https://github.com/Provenance-Emu/Core-4DO/releases/tag/engine-1.0.4) <sub>2026-12-28</sub> | 5 | [2](https://github.com/Provenance-Emu/Core-4DO/compare/engine-1.0.4...provenance) | 2026-12-29 | 🟢 [Release FreeDO engine: success](https://github.com/Provenance-Emu/Core-4DO/actions/runs/52444147747) |
 | [Core-Atari800](https://github.com/Provenance-Emu/Core-Atari800) |  | [v0.1.3](https://github.com/Provenance-Emu/Core-Atari800/releases/tag/v0.1.3) <sub>2026-12-07</sub> | 4 | 0 | 2026-12-07 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-Atari800/actions/runs/47845587791) |
 | [Core-Beetle-PSX](https://github.com/Provenance-Emu/Core-Beetle-PSX) |  | none | 0 | — | 2018-10-30 | — |
-| [Core-Bliss](https://github.com/Provenance-Emu/Core-Bliss) | ✓ | [engine-1.0.2](https://github.com/Provenance-Emu/Core-Bliss/releases/tag/engine-1.0.2) <sub>2026-12-26</sub> | 3 | [5](https://github.com/Provenance-Emu/Core-Bliss/compare/engine-1.0.2...provenance-spm) | 2026-12-29 | 🟢 [Swift package manifest: success](https://github.com/Provenance-Emu/Core-Bliss/actions/runs/52277668631) |
+| [Core-Bliss](https://github.com/Provenance-Emu/Core-Bliss) | ✓ | [engine-1.0.2](https://github.com/Provenance-Emu/Core-Bliss/releases/tag/engine-1.0.2) <sub>2026-12-26</sub> | 3 | [5](https://github.com/Provenance-Emu/Core-Bliss/compare/engine-1.0.2...provenance-spm) | 2026-12-29 | 🔴 [Release Bliss engine: failure](https://github.com/Provenance-Emu/Core-Bliss/actions/runs/52277668630) |
 | [Core-CrabEmu](https://github.com/Provenance-Emu/Core-CrabEmu) | ✓ | [engine-1.0.4](https://github.com/Provenance-Emu/Core-CrabEmu/releases/tag/engine-1.0.4) <sub>2026-12-26</sub> | 5 | [5](https://github.com/Provenance-Emu/Core-CrabEmu/compare/engine-1.0.4...provenance) | 2026-12-29 | 🔴 [Swift package resolution: failure](https://github.com/Provenance-Emu/Core-CrabEmu/actions/runs/52445147107) |
 | [Core-ep128emu](https://github.com/Provenance-Emu/Core-ep128emu) |  | [apple-1.2.13-7746bbc-r4](https://github.com/Provenance-Emu/Core-ep128emu/releases/tag/apple-1.2.13-7746bbc-r4) <sub>2026-12-20</sub> | 2 | 0 | 2026-12-20 | — |
 | [Core-FCEUX](https://github.com/Provenance-Emu/Core-FCEUX) |  | [v0.1.2](https://github.com/Provenance-Emu/Core-FCEUX/releases/tag/v0.1.2) <sub>2026-12-15</sub> | 3 | 0 | 2026-12-14 | 🟢 [Package XCFramework: success](https://github.com/Provenance-Emu/Core-FCEUX/actions/runs/49461855210) |
@@ -145,16 +146,16 @@ How [Provenance `develop`](https://github.com/Provenance-Emu/Provenance/tree/bc3
 | [PVCore-Dolphin](https://github.com/Provenance-Emu/PVCore-Dolphin) | ✓ | none | 0 | — | 2026-12-30 | 🟢 [Package: success](https://github.com/Provenance-Emu/PVCore-Dolphin/actions/runs/52687013609) |
 | [PVCore-emuThree](https://github.com/Provenance-Emu/PVCore-emuThree) | ✓ | none | 0 | — | 2026-12-28 | 🟢 [Package: success](https://github.com/Provenance-Emu/PVCore-emuThree/actions/runs/52277460430) |
 | [PVCore-ep128emu](https://github.com/Provenance-Emu/PVCore-ep128emu) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Package: success](https://github.com/Provenance-Emu/PVCore-ep128emu/actions/runs/52434390237) |
-| [PVCore-FCEU](https://github.com/Provenance-Emu/PVCore-FCEU) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-FCEU/actions/runs/52702373264) |
-| [PVCore-Gambatte](https://github.com/Provenance-Emu/PVCore-Gambatte) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-Gambatte/actions/runs/52701824055) |
-| [PVCore-Genesis-Plus-GX](https://github.com/Provenance-Emu/PVCore-Genesis-Plus-GX) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-Genesis-Plus-GX/actions/runs/52702055526) |
-| [PVCore-Mednafen](https://github.com/Provenance-Emu/PVCore-Mednafen) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-Mednafen/actions/runs/52701885105) |
-| [PVCore-mGBA](https://github.com/Provenance-Emu/PVCore-mGBA) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-mGBA/actions/runs/52702429273) |
-| [PVCore-Mupen64Plus](https://github.com/Provenance-Emu/PVCore-Mupen64Plus) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-Mupen64Plus/actions/runs/52702258219) |
-| [PVCore-PicoDrive](https://github.com/Provenance-Emu/PVCore-PicoDrive) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-PicoDrive/actions/runs/52702446602) |
-| [PVCore-PPSSPP](https://github.com/Provenance-Emu/PVCore-PPSSPP) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-PPSSPP/actions/runs/52701839431) |
-| [PVCore-ProSystem](https://github.com/Provenance-Emu/PVCore-ProSystem) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-ProSystem/actions/runs/52702414762) |
-| [PVCore-snes9x](https://github.com/Provenance-Emu/PVCore-snes9x) | ✓ | none | 0 | — | 2026-12-28 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-snes9x/actions/runs/52702552178) |
-| [PVCore-Stella](https://github.com/Provenance-Emu/PVCore-Stella) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-Stella/actions/runs/52702247947) |
-| [PVCore-TGBDual](https://github.com/Provenance-Emu/PVCore-TGBDual) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-TGBDual/actions/runs/52702248582) |
-| [PVCore-VisualBoyAdvance-M](https://github.com/Provenance-Emu/PVCore-VisualBoyAdvance-M) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-VisualBoyAdvance-M/actions/runs/52702314056) |
+| [PVCore-FCEU](https://github.com/Provenance-Emu/PVCore-FCEU) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-FCEU/actions/runs/52828225323) |
+| [PVCore-Gambatte](https://github.com/Provenance-Emu/PVCore-Gambatte) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-Gambatte/actions/runs/52828049788) |
+| [PVCore-Genesis-Plus-GX](https://github.com/Provenance-Emu/PVCore-Genesis-Plus-GX) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-Genesis-Plus-GX/actions/runs/52828125757) |
+| [PVCore-Mednafen](https://github.com/Provenance-Emu/PVCore-Mednafen) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-Mednafen/actions/runs/52828078471) |
+| [PVCore-mGBA](https://github.com/Provenance-Emu/PVCore-mGBA) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-mGBA/actions/runs/52828248281) |
+| [PVCore-Mupen64Plus](https://github.com/Provenance-Emu/PVCore-Mupen64Plus) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-Mupen64Plus/actions/runs/52828175794) |
+| [PVCore-PicoDrive](https://github.com/Provenance-Emu/PVCore-PicoDrive) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-PicoDrive/actions/runs/52828256923) |
+| [PVCore-PPSSPP](https://github.com/Provenance-Emu/PVCore-PPSSPP) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-PPSSPP/actions/runs/52828015663) |
+| [PVCore-ProSystem](https://github.com/Provenance-Emu/PVCore-ProSystem) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-ProSystem/actions/runs/52828241399) |
+| [PVCore-snes9x](https://github.com/Provenance-Emu/PVCore-snes9x) | ✓ | none | 0 | — | 2026-12-28 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-snes9x/actions/runs/52828330352) |
+| [PVCore-Stella](https://github.com/Provenance-Emu/PVCore-Stella) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-Stella/actions/runs/52828203948) |
+| [PVCore-TGBDual](https://github.com/Provenance-Emu/PVCore-TGBDual) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-TGBDual/actions/runs/52828199795) |
+| [PVCore-VisualBoyAdvance-M](https://github.com/Provenance-Emu/PVCore-VisualBoyAdvance-M) | ✓ | none | 0 | — | 2026-12-29 | 🟢 [Update core engines: success](https://github.com/Provenance-Emu/PVCore-VisualBoyAdvance-M/actions/runs/52828222614) |
